@@ -20,6 +20,11 @@
     <input id="files" type="file" accept="application/pdf" multiple>
     <button id="ingest" disabled>Ingest Knowledge</button>
     <div id="ingest-status" class="status" role="status" aria-live="polite"></div>
+
+    <p id="doc-summary" class="hint">No documents yet.</p>
+    <ul id="doc-list" class="doc-list" aria-label="Indexed documents"></ul>
+    <button id="clear-all" type="button" disabled>Delete all documents</button>
+    <p class="hint">Documents are indexed and saved only in this browser.</p>
   </aside>
 
   <main>

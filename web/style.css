@@ -106,6 +106,22 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .status.error, .warning.error { background: var(--err-bg); color: var(--err-text); }
 .warning { background: var(--warn-bg); color: var(--warn-text); margin-top: 16px; }
 
+.doc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.doc-list li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .85rem;
+}
+.doc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-meta { color: var(--muted); font-size: .75rem; white-space: nowrap; }
+.icon-button { padding: 2px 8px; font-size: .8rem; }
+
 .answer { margin-top: 24px; white-space: pre-wrap; }
 .answer.loading { color: var(--muted); }
 

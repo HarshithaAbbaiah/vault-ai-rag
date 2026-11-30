@@ -18,6 +18,7 @@
     "sharp": "0.35.6"
   },
   "devDependencies": {
+    "fake-indexeddb": "6.2.8",
     "vite": "6.4.6"
   }
 }
