@@ -1,18 +1,14 @@
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { pipeline, env } from "@huggingface/transformers";
 import { chunkPages, topK, buildPrompt } from "./rag.js";
 import { askGroq } from "./groq.js";
+import { Embedder } from "./embedder.js";
 
 // All libraries, the model and the WebAssembly runtime are served from this site; nothing from a CDN.
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-env.allowRemoteModels = false;
-env.allowLocalModels = true;
-env.localModelPath = new URL("models/", document.baseURI).href;
-env.backends.onnx.wasm.wasmPaths = new URL("ort/", document.baseURI).href;
 
-const EMBED_MODEL = "Xenova/all-MiniLM-L6-v2"; // same model as the Python version, in ONNX form
-const EMBED_BATCH = 16;
+// The embedding model (all-MiniLM-L6-v2, as in the Python version) runs in a Web Worker.
+const embedder = new Embedder();
 const KEY_STORAGE = "vaultai.groqKey";
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +30,6 @@ const els = {
 
 // The in-memory "brain": [{ text, source, page, vector }]. Lives only in this tab.
 let index = null;
-let embedderPromise = null;
 
 // ---------- API key (kept only in the browser) ----------
 const savedKey = localStorage.getItem(KEY_STORAGE);
@@ -58,17 +53,6 @@ els.files.addEventListener("change", () => {
 function setStatus(text, kind = "info") {
   els.status.textContent = text;
   els.status.className = `status ${kind}`;
-}
-
-function getEmbedder() {
-  embedderPromise ??= pipeline("feature-extraction", EMBED_MODEL, { dtype: "q8" });
-  return embedderPromise;
-}
-
-async function embed(texts) {
-  const extractor = await getEmbedder();
-  const output = await extractor(texts, { pooling: "mean", normalize: true });
-  return output.tolist();
 }
 
 async function readPdf(file) {
@@ -97,7 +81,7 @@ els.ingest.addEventListener("click", async () => {
         if (!filePages.some((p) => p.text.trim())) throw new Error("no text layer (scanned PDF?)");
         pages.push(...filePages);
       } catch (err) {
-        console.error(file.name, err);
+        console.warn(`Skipped ${file.name}:`, err);
         failed.push(`${file.name}: ${err.name === "PasswordException" ? "password-protected" : err.message}`);
       }
     }
@@ -108,14 +92,15 @@ els.ingest.addEventListener("click", async () => {
     }
 
     setStatus("Loading embedding model…");
-    await getEmbedder();
+    await embedder.ready();
 
-    for (let i = 0; i < chunks.length; i += EMBED_BATCH) {
-      setStatus(`Indexing ${Math.min(i + EMBED_BATCH, chunks.length)}/${chunks.length} chunks…`);
-      const batch = chunks.slice(i, i + EMBED_BATCH);
-      const vectors = await embed(batch.map((c) => c.text));
-      batch.forEach((c, j) => (c.vector = vectors[j]));
-    }
+    setStatus(`Indexing 0/${chunks.length} chunks…`);
+    const vectors = await embedder.embed(
+      chunks.map((c) => c.text),
+      (done, total) =>
+        setStatus(`Indexing ${done}/${total} chunks (${embedder.device}, ${embedder.workerCount} worker${embedder.workerCount > 1 ? "s" : ""})…`),
+    );
+    chunks.forEach((c, j) => (c.vector = vectors[j]));
 
     index = chunks;
     if (failed.length) {
@@ -174,7 +159,7 @@ els.form.addEventListener("submit", async (e) => {
   els.answer.hidden = false;
   pending = new AbortController();
   try {
-    const [queryVec] = await embed([question]);
+    const [queryVec] = await embedder.embed([question]);
     const hits = topK(queryVec, index);
     const answer = await askGroq({
       apiKey,
