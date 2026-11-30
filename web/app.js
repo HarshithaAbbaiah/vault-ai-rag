@@ -1,12 +1,11 @@
 import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
 import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 import { chunkPages, topK, buildPrompt } from "./rag.js";
+import { askGroq } from "./groq.js";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_MODEL = "llama-3.3-70b-versatile";
 const EMBED_MODEL = "Xenova/all-MiniLM-L6-v2"; // same model as the Python version, in ONNX form
 const EMBED_BATCH = 16;
 const KEY_STORAGE = "vaultai.groqKey";
@@ -21,6 +20,7 @@ const els = {
   form: $("ask-form"),
   question: $("question"),
   ask: $("ask"),
+  cancel: $("cancel"),
   warning: $("warning"),
   answer: $("answer"),
   sources: $("sources"),
@@ -84,14 +84,22 @@ els.ingest.addEventListener("click", async () => {
   els.ingest.disabled = true;
   try {
     const pages = [];
+    const failed = [];
     for (const [i, file] of files.entries()) {
       setStatus(`Reading ${file.name} (${i + 1}/${files.length})…`);
-      pages.push(...(await readPdf(file)));
+      try {
+        const filePages = await readPdf(file);
+        if (!filePages.some((p) => p.text.trim())) throw new Error("no text layer (scanned PDF?)");
+        pages.push(...filePages);
+      } catch (err) {
+        console.error(file.name, err);
+        failed.push(`${file.name}: ${err.name === "PasswordException" ? "password-protected" : err.message}`);
+      }
     }
 
     const chunks = chunkPages(pages);
     if (!chunks.length) {
-      throw new Error("No text found. Scanned PDFs without a text layer are not supported.");
+      throw new Error(`No readable text in the selected files.${failed.length ? ` ${failed.join("; ")}` : ""}`);
     }
 
     setStatus("Loading embedding model (first time only, about 25 MB)…");
@@ -105,7 +113,11 @@ els.ingest.addEventListener("click", async () => {
     }
 
     index = chunks;
-    setStatus(`Brain Updated! ${chunks.length} chunks indexed.`, "ok");
+    if (failed.length) {
+      setStatus(`Brain Updated! ${chunks.length} chunks indexed. Skipped ${failed.length} file(s): ${failed.join("; ")}`, "warn");
+    } else {
+      setStatus(`Brain Updated! ${chunks.length} chunks indexed.`, "ok");
+    }
   } catch (err) {
     console.error(err);
     setStatus(`Ingestion failed: ${err.message}`, "error");
@@ -119,23 +131,6 @@ function showWarning(text, isError = false) {
   els.warning.textContent = text;
   els.warning.className = isError ? "warning error" : "warning";
   els.warning.hidden = false;
-}
-
-async function askGroq(apiKey, prompt) {
-  const res = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model: GROQ_MODEL, messages: [{ role: "user", content: prompt }] }),
-  });
-  if (!res.ok) {
-    let detail = "";
-    try { detail = (await res.json()).error?.message ?? ""; } catch { /* non-JSON body */ }
-    if (res.status === 401) throw new Error("Invalid Groq API key.");
-    if (res.status === 429) throw new Error("Groq rate limit reached. Wait a moment and try again.");
-    throw new Error(`Groq API error ${res.status}${detail ? `: ${detail}` : ""}`);
-  }
-  const data = await res.json();
-  return data.choices[0].message.content;
 }
 
 function renderSources(hits) {
@@ -168,21 +163,36 @@ els.form.addEventListener("submit", async (e) => {
   if (!apiKey) return showWarning("Please enter your Groq API key in the sidebar.");
 
   els.ask.disabled = true;
+  els.cancel.hidden = false;
   els.answer.textContent = "Thinking…";
   els.answer.className = "answer loading";
   els.answer.hidden = false;
+  pending = new AbortController();
   try {
     const [queryVec] = await embed([question]);
     const hits = topK(queryVec, index);
-    const answer = await askGroq(apiKey, buildPrompt(question, hits.map((h) => h.chunk)));
+    const answer = await askGroq({
+      apiKey,
+      prompt: buildPrompt(question, hits.map((h) => h.chunk)),
+      signal: pending.signal,
+    });
     els.answer.textContent = answer;
     els.answer.className = "answer";
     renderSources(hits);
   } catch (err) {
-    console.error(err);
     els.answer.hidden = true;
-    showWarning(err.message, true);
+    if (err.name === "AbortError") {
+      showWarning("Cancelled.");
+    } else {
+      console.error(err);
+      showWarning(err.message, true);
+    }
   } finally {
+    pending = null;
     els.ask.disabled = false;
+    els.cancel.hidden = true;
   }
 });
+
+let pending = null;
+els.cancel.addEventListener("click", () => pending?.abort());
