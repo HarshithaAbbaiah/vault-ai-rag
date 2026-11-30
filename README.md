@@ -53,13 +53,15 @@ I architected **VaultAI** using a **Hybrid Local-Cloud strategy** to balance sec
 
 ## How to Run Locally
 
-Prerequisites: [Node.js 18+](https://nodejs.org) (only for the dev server and tests; the app itself has no build step).
+Prerequisites: [Node.js 20+](https://nodejs.org).
 
 ```bash
 git clone https://github.com/HarshithaAbbaiah/vault-ai-rag.git
 cd vault-ai-rag
-npm start        # serves web/ at http://localhost:8000
-npm test         # runs the chunking / retrieval unit tests
+npm install
+npm run dev      # downloads + verifies the model once, then serves at http://localhost:5173
+npm test         # unit tests
+npm run build    # production build in dist/ (what GitHub Pages serves)
 ```
 
 Open http://localhost:8000, paste your Groq API key (free at [console.groq.com/keys](https://console.groq.com/keys)) in the sidebar, upload PDFs, click **Ingest Knowledge**, and ask away. The first ingest downloads the ~25 MB embedding model, which the browser then caches.
@@ -67,7 +69,9 @@ Open http://localhost:8000, paste your Groq API key (free at [console.groq.com/k
 ## Deploying to GitHub Pages
 
 1. In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions** (one-time).
-2. Push to `main`. The workflow in `.github/workflows/pages.yml` runs the tests and publishes the `web/` folder.
+2. Push to `main`. The workflow in `.github/workflows/pages.yml` runs the tests, builds with Vite and publishes `dist/`.
+
+All code, the embedding model (pinned revision, SHA-256 verified) and the WebAssembly runtime are served from the site itself, and a Content-Security-Policy only allows network calls to `api.groq.com`.
 
 ## Project Structure
 

@@ -1,10 +1,15 @@
-import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
-import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+import * as pdfjsLib from "pdfjs-dist";
+import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { pipeline, env } from "@huggingface/transformers";
 import { chunkPages, topK, buildPrompt } from "./rag.js";
 import { askGroq } from "./groq.js";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc =
-  "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+// All libraries, the model and the WebAssembly runtime are served from this site; nothing from a CDN.
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+env.allowRemoteModels = false;
+env.allowLocalModels = true;
+env.localModelPath = new URL("models/", document.baseURI).href;
+env.backends.onnx.wasm.wasmPaths = new URL("ort/", document.baseURI).href;
 
 const EMBED_MODEL = "Xenova/all-MiniLM-L6-v2"; // same model as the Python version, in ONNX form
 const EMBED_BATCH = 16;
@@ -67,7 +72,7 @@ async function embed(texts) {
 }
 
 async function readPdf(file) {
-  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const content = await (await pdf.getPage(n)).getTextContent();
@@ -102,7 +107,7 @@ els.ingest.addEventListener("click", async () => {
       throw new Error(`No readable text in the selected files.${failed.length ? ` ${failed.join("; ")}` : ""}`);
     }
 
-    setStatus("Loading embedding model (first time only, about 25 MB)…");
+    setStatus("Loading embedding model…");
     await getEmbedder();
 
     for (let i = 0; i < chunks.length; i += EMBED_BATCH) {

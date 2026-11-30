@@ -1,4 +1,8 @@
 venv/
+node_modules/
+dist/
+web/public/models/
+web/public/ort/
 .env
 __pycache__/
 *.pdf

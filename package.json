@@ -5,6 +5,19 @@
   "description": "VaultAI: browser-only RAG over your PDFs, hosted on GitHub Pages.",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "start": "npx --yes serve web -l 8000"
+    "assets": "node scripts/fetch-assets.mjs",
+    "dev": "npm run assets && vite",
+    "build": "npm run assets && vite build",
+    "preview": "vite preview --port 8000"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "3.8.1",
+    "pdfjs-dist": "4.10.38"
+  },
+  "overrides": {
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
   }
 }
