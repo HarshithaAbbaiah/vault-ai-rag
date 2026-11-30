@@ -1,3 +1,6 @@
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/jetbrains-mono/wght.css";
+import "./style.css";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { chunkPages, buildPrompt, parseCitations, TOP_K } from "./rag.js";
@@ -8,7 +11,7 @@ import { askGroq } from "./groq.js";
 import { Embedder } from "./embedder.js";
 import { openStore } from "./store.js";
 
-// All libraries, the model and the WebAssembly runtime are served from this site; nothing from a CDN.
+// All libraries, fonts, the model and the WebAssembly runtime are served from this site.
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 // The embedding model (all-MiniLM-L6-v2, as in the Python version) runs in a Web Worker pool.
@@ -20,7 +23,11 @@ const els = {
   apiKey: $("api-key"),
   remember: $("remember-key"),
   files: $("files"),
+  dropZone: $("drop-zone"),
+  dropSub: $("drop-sub"),
   ingest: $("ingest"),
+  progress: $("progress"),
+  progressBar: $("progress-bar"),
   status: $("ingest-status"),
   docList: $("doc-list"),
   docSummary: $("doc-summary"),
@@ -31,8 +38,19 @@ const els = {
   cancel: $("cancel"),
   warning: $("warning"),
   answer: $("answer"),
+  answerEmpty: $("answer-empty"),
+  answerMeta: $("answer-meta"),
   sources: $("sources"),
+  sourcesEmpty: $("sources-empty"),
   sourcesList: $("sources-list"),
+  kpiDocs: $("kpi-docs"),
+  kpiPages: $("kpi-pages"),
+  kpiChunks: $("kpi-chunks"),
+  kpiLatency: $("kpi-latency"),
+  engineValue: $("engine-value"),
+  engineDot: document.querySelector("#chip-engine .dot"),
+  keyValue: $("key-value"),
+  keyDot: document.querySelector("#chip-key .dot"),
 };
 
 // The in-memory "brain": [{ text, source, page, docId, vector }], mirrored from IndexedDB.
@@ -40,6 +58,26 @@ let index = [];
 let bm25 = null; // keyword index over `index`, rebuilt lazily when the index changes
 let store = null; // null if IndexedDB is unavailable (e.g. some private-browsing modes)
 let busy = false;
+
+const fmt = new Intl.NumberFormat();
+const ms = (t) => (t >= 1000 ? `${(t / 1000).toFixed(1)}s` : `${Math.round(t)}ms`);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// ---------- Status chips ----------
+function setChip(dot, valueEl, value, state) {
+  valueEl.textContent = value;
+  dot.className = `dot${state ? ` ${state}` : ""}`;
+}
+function updateEngineChip(loading = false) {
+  if (loading) return setChip(els.engineDot, els.engineValue, "loading", "busy");
+  if (!embedder.device) return setChip(els.engineDot, els.engineValue, "standby", "");
+  const label = embedder.device === "webgpu" ? "webgpu" : `wasm ×${embedder.workerCount}`;
+  setChip(els.engineDot, els.engineValue, label, "ok");
+}
+function updateKeyChip() {
+  const has = !!els.apiKey.value.trim();
+  setChip(els.keyDot, els.keyValue, has ? (els.remember.checked ? "saved" : "session") : "missing", has ? "ok" : "warn");
+}
 
 // ---------- API key (kept only in the browser) ----------
 const savedKey = localStorage.getItem(KEY_STORAGE);
@@ -51,14 +89,24 @@ function persistKey() {
   const key = els.apiKey.value.trim();
   if (els.remember.checked && key) localStorage.setItem(KEY_STORAGE, key);
   else localStorage.removeItem(KEY_STORAGE);
+  updateKeyChip();
 }
 els.apiKey.addEventListener("change", persistKey);
+els.apiKey.addEventListener("input", updateKeyChip);
 els.remember.addEventListener("change", persistKey);
 
 // ---------- Knowledge base ----------
 function setStatus(text, kind = "info") {
   els.status.textContent = text;
   els.status.className = `status ${kind}`;
+}
+
+function setProgress(fraction) {
+  // fraction: null = hidden, NaN = indeterminate, 0..1 = determinate
+  els.progress.hidden = fraction === null;
+  els.progress.classList.toggle("indeterminate", Number.isNaN(fraction));
+  if (fraction !== null && !Number.isNaN(fraction)) els.progressBar.style.width = `${Math.round(fraction * 100)}%`;
+  else els.progressBar.style.width = "";
 }
 
 function setBusy(value) {
@@ -68,6 +116,14 @@ function setBusy(value) {
   for (const b of els.docList.querySelectorAll("button")) b.disabled = busy;
 }
 
+function updateSelectedFiles() {
+  const files = [...els.files.files];
+  els.dropSub.textContent = files.length
+    ? files.length === 1 ? files[0].name : `${files.length} files selected`
+    : "Upload company documents";
+  setBusy(busy);
+}
+
 async function refreshKnowledgeBase() {
   const docs = store ? await store.listDocuments() : [];
   if (store) index = await store.loadChunks();
@@ -75,17 +131,19 @@ async function refreshKnowledgeBase() {
   els.docList.replaceChildren(
     ...docs.map((d) => {
       const li = document.createElement("li");
+      if (d.stale) li.className = "stale";
       const name = document.createElement("span");
       name.className = "doc-name";
       name.textContent = d.name;
       name.title = d.name;
       const meta = document.createElement("span");
       meta.className = "doc-meta";
-      meta.textContent = d.stale ? "re-ingest needed" : `${d.pages} p · ${d.chunkCount} chunks`;
+      meta.textContent = d.stale ? "re-ingest needed" : `${plural(d.pages, "page")} · ${plural(d.chunkCount, "chunk")}`;
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "icon-button";
       remove.textContent = "✕";
+      remove.title = "Remove";
       remove.setAttribute("aria-label", `Remove ${d.name}`);
       remove.addEventListener("click", async () => {
         setBusy(true);
@@ -101,10 +159,16 @@ async function refreshKnowledgeBase() {
       return li;
     }),
   );
-  const chunkCount = index.length;
-  els.docSummary.textContent = docs.length
-    ? `${docs.length} document${docs.length > 1 ? "s" : ""} · ${chunkCount} chunks`
-    : "No documents yet.";
+
+  const live = docs.filter((d) => !d.stale);
+  const pageCount = store
+    ? live.reduce((a, d) => a + (d.pages ?? 0), 0)
+    : new Set(index.map((c) => `${c.docId}:${c.page}`)).size;
+  const docCount = store ? docs.length : new Set(index.map((c) => c.docId)).size;
+  els.kpiDocs.textContent = fmt.format(docCount);
+  els.kpiPages.textContent = fmt.format(pageCount);
+  els.kpiChunks.textContent = fmt.format(index.length);
+  els.docSummary.textContent = docCount ? `${plural(docCount, "document")} · ${plural(index.length, "chunk")}` : "No documents yet.";
   setBusy(busy);
 }
 
@@ -126,12 +190,19 @@ async function readPdf(file) {
   return { id, pages: stripRepeatedLines(pages) };
 }
 
-els.files.addEventListener("change", () => setBusy(busy));
+els.files.addEventListener("change", updateSelectedFiles);
+for (const type of ["dragenter", "dragover"]) {
+  els.dropZone.addEventListener(type, () => els.dropZone.classList.add("dragover"));
+}
+for (const type of ["dragleave", "drop"]) {
+  els.dropZone.addEventListener(type, () => els.dropZone.classList.remove("dragover"));
+}
 
 els.ingest.addEventListener("click", async () => {
   const files = [...els.files.files];
   if (!files.length) return;
   setBusy(true);
+  setProgress(NaN);
   try {
     const parsed = [];
     const failed = [];
@@ -154,14 +225,16 @@ els.ingest.addEventListener("click", async () => {
     }
 
     setStatus("Loading embedding model…");
+    updateEngineChip(true);
     await embedder.ready();
+    updateEngineChip();
 
     setStatus(`Indexing 0/${allChunks.length} chunks…`);
-    const vectors = await embedder.embed(
-      allChunks.map((c) => c.text),
-      (done, total) =>
-        setStatus(`Indexing ${done}/${total} chunks (${embedder.device}, ${embedder.workerCount} worker${embedder.workerCount > 1 ? "s" : ""})…`),
-    );
+    setProgress(0);
+    const vectors = await embedder.embed(allChunks.map((c) => c.text), (done, total) => {
+      setProgress(done / total);
+      setStatus(`Indexing ${done}/${total} chunks (${embedder.device}, ${plural(embedder.workerCount, "worker")})…`);
+    });
     allChunks.forEach((c, j) => (c.vector = vectors[j]));
 
     if (store) {
@@ -171,19 +244,21 @@ els.ingest.addEventListener("click", async () => {
       // No IndexedDB: keep this session's documents in memory only.
       const ids = new Set(parsed.map((p) => p.doc.id));
       index = index.filter((c) => !ids.has(c.docId))
-        .concat(parsed.flatMap(({ doc, chunks }) => chunks.map((c) => ({ ...c, docId: doc.id }))));
+        .concat(parsed.flatMap(({ doc, chunks }) => chunks.map((c) => ({ ...c, source: doc.name, docId: doc.id }))));
     }
     await refreshKnowledgeBase();
-    bm25 = null;
 
     els.files.value = "";
+    updateSelectedFiles();
     const summary = `Brain Updated! ${allChunks.length} chunks indexed.`;
     if (failed.length) setStatus(`${summary} Skipped ${failed.length} file(s): ${failed.join("; ")}`, "warn");
     else setStatus(summary, "ok");
   } catch (err) {
     console.error(err);
+    updateEngineChip();
     setStatus(`Ingestion failed: ${err.message}`, "error");
   } finally {
+    setProgress(null);
     setBusy(false);
   }
 });
@@ -208,31 +283,98 @@ function showWarning(text, isError = false) {
   els.warning.hidden = false;
 }
 
-function renderSources(hits, cited) {
+function showAnswerArea(state) {
+  // state: "empty" | "answer"
+  els.answerEmpty.hidden = state !== "empty";
+  els.answer.hidden = state !== "answer";
+  if (state === "empty") els.answerMeta.hidden = true;
+}
+
+/** Fill `el` with `text`, wrapping query keywords in <mark> (text nodes only; no HTML parsing). */
+function highlightInto(el, text, terms) {
+  if (!terms.length) return void (el.textContent = text);
+  const escaped = terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(${escaped.join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    el.append(text.slice(last, m.index));
+    const mark = document.createElement("mark");
+    mark.textContent = m[0];
+    el.append(mark);
+    last = m.index + m[0].length;
+  }
+  el.append(text.slice(last));
+}
+
+let lastQueryTerms = [];
+
+function renderSources(hits, cited = []) {
+  const best = Math.max(...hits.map((h) => h.score), 0.0001);
   els.sourcesList.replaceChildren(
     ...hits.map(({ chunk, score }, i) => {
       const n = i + 1;
-      const div = document.createElement("div");
-      div.className = `source${cited.includes(n) ? " cited" : ""}`;
-      div.id = `source-${n}`;
+      const isCited = cited.includes(n);
+      const card = document.createElement("article");
+      card.className = `source${isCited ? " cited" : ""}`;
+      card.id = `source-${n}`;
+
+      const head = document.createElement("div");
+      head.className = "source-head";
+      const num = document.createElement("span");
+      num.className = "source-num";
+      num.textContent = n;
       const h = document.createElement("h3");
-      h.textContent = `[${n}] 📄 Source: ${chunk.source}, page ${chunk.page}`;
+      h.textContent = `${chunk.source}, page ${chunk.page}`;
+      h.title = h.textContent;
       const meta = document.createElement("span");
       meta.className = "source-meta";
-      meta.textContent = `${cited.includes(n) ? "cited · " : ""}similarity ${score.toFixed(2)}`;
-      h.append(" ", meta);
+      meta.textContent = `${isCited ? "cited · " : ""}sim ${score.toFixed(2)}`;
+      head.append(num, h, meta);
+
+      const bar = document.createElement("div");
+      bar.className = "score";
+      bar.setAttribute("aria-hidden", "true");
+      const fill = document.createElement("span");
+      fill.style.width = `${Math.max(4, Math.round((Math.max(score, 0) / best) * 100))}%`;
+      bar.append(fill);
+
       const p = document.createElement("p");
-      p.textContent = chunk.text;
-      div.append(h, p);
-      return div;
+      highlightInto(p, chunk.text, lastQueryTerms);
+      card.append(head, bar, p);
+      return card;
     }),
   );
   els.sources.hidden = false;
+  els.sourcesEmpty.hidden = true;
+
+  // Offer "Show more" only on passages that are actually clamped.
+  for (const card of els.sourcesList.children) {
+    const p = card.querySelector("p");
+    if (p.scrollHeight <= p.clientHeight + 1) continue;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "source-toggle";
+    toggle.textContent = "Show more";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", () => {
+      const open = card.classList.toggle("expanded");
+      toggle.textContent = open ? "Show less" : "Show more";
+      toggle.setAttribute("aria-expanded", String(open));
+    });
+    card.append(toggle);
+  }
 }
 
-// Open the sources panel when a citation is clicked.
+// Citation click: bring the source into view and flash it.
 els.answer.addEventListener("click", (e) => {
-  if (e.target.closest("a.cite")) els.sources.open = true;
+  const link = e.target.closest("a.cite");
+  if (!link) return;
+  e.preventDefault();
+  const card = document.getElementById(`source-${link.dataset.source}`);
+  if (!card) return;
+  card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  card.classList.add("flash");
+  setTimeout(() => card.classList.remove("flash"), 900);
 });
 
 let pending = null;
@@ -243,32 +385,41 @@ els.form.addEventListener("submit", async (e) => {
   if (!question) return;
 
   els.warning.hidden = true;
-  els.answer.hidden = true;
-  els.sources.hidden = true;
-
   if (!index.length) return showWarning("Please upload documents to build the brain.");
   const apiKey = els.apiKey.value.trim();
   if (!apiKey) return showWarning("Please enter your Groq API key in the sidebar.");
 
   els.ask.disabled = true;
   els.cancel.hidden = false;
-  els.answer.textContent = "Thinking…";
+  els.sources.hidden = true;
+  els.sourcesEmpty.hidden = false;
+  els.answerMeta.hidden = true;
+  showAnswerArea("answer");
+  els.answer.textContent = "Retrieving";
   els.answer.className = "answer loading";
-  els.answer.hidden = false;
   pending = new AbortController();
+  const t0 = performance.now();
   try {
+    if (!embedder.device) updateEngineChip(true);
     const [queryVec] = await embedder.embed([question]);
+    updateEngineChip();
     bm25 ??= new BM25(index.map((c) => tokenize(c.text)));
     const hits = hybridSearch({ queryVec, queryText: question, chunks: index, bm25, k: TOP_K });
+    const tRetrieved = performance.now();
+    lastQueryTerms = [...new Set(tokenize(question))].filter((t) => t.length > 2 || /\d/.test(t));
+    renderSources(hits);
+    els.answer.textContent = "Generating";
 
     // Stream the answer, re-rendering at most once per animation frame.
     let latest = "";
     let frame = 0;
+    let tFirst = 0;
     const answer = await askGroq({
       apiKey,
       prompt: buildPrompt(question, hits.map((h) => h.chunk)),
       signal: pending.signal,
       onToken: (text) => {
+        tFirst ||= performance.now();
         latest = text;
         els.answer.className = "answer streaming";
         frame ||= requestAnimationFrame(() => {
@@ -278,11 +429,25 @@ els.form.addEventListener("submit", async (e) => {
       },
     });
     cancelAnimationFrame(frame);
+    const tDone = performance.now();
     renderAnswer(els.answer, answer, hits.length);
     els.answer.className = "answer";
-    renderSources(hits, parseCitations(answer, hits.length));
+    const cited = parseCitations(answer, hits.length);
+    renderSources(hits, cited);
+
+    els.kpiLatency.textContent = ms(tDone - t0);
+    els.answerMeta.textContent = [
+      `retrieval ${ms(tRetrieved - t0)}`,
+      tFirst ? `first token ${ms(tFirst - tRetrieved)}` : null,
+      `total ${ms(tDone - t0)}`,
+      `${cited.length}/${hits.length} sources cited`,
+    ].filter(Boolean).join("  ·  ");
+    els.answerMeta.hidden = false;
   } catch (err) {
-    els.answer.hidden = true;
+    updateEngineChip();
+    showAnswerArea("empty");
+    els.sources.hidden = true;
+    els.sourcesEmpty.hidden = false;
     if (err.name === "AbortError") {
       showWarning("Cancelled.");
     } else {
@@ -299,6 +464,8 @@ els.form.addEventListener("submit", async (e) => {
 els.cancel.addEventListener("click", () => pending?.abort());
 
 // ---------- Startup: restore the saved knowledge base ----------
+updateKeyChip();
+updateEngineChip();
 try {
   store = await openStore();
 } catch (err) {

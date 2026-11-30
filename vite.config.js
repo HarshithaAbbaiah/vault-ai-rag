@@ -24,6 +24,8 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2022",
     chunkSizeWarningLimit: 1500,
+    // Never inline assets as data: URIs; the CSP only allows same-origin fonts and scripts.
+    assetsInlineLimit: 0,
   },
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@huggingface/transformers"] },

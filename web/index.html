@@ -3,53 +3,97 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>VaultAI | Secure Enterprise RAG</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔒</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2307080c'/><path d='M9 14v-3a7 7 0 0 1 14 0v3' fill='none' stroke='%2300e5ff' stroke-width='2.5'/><rect x='7' y='14' width='18' height='12' rx='2' fill='none' stroke='%2300e5ff' stroke-width='2.5'/></svg>">
 </head>
 <body>
-  <aside class="sidebar">
-    <h2>Settings</h2>
-    <label for="api-key">Groq API key</label>
-    <input id="api-key" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
-    <label class="check"><input id="remember-key" type="checkbox"> Remember on this device</label>
-    <p class="hint">Get a free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>. It is stored only in your browser.</p>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 14v-3a7 7 0 0 1 14 0v3"/><rect x="7" y="14" width="18" height="12" rx="2"/></svg>
+      <span class="brand-name">VAULT<span class="slash">//</span>AI</span>
+      <span class="brand-tag">Secure. Private. Local.</span>
+    </div>
+    <ul class="chips" aria-label="System status">
+      <li class="chip" id="chip-engine"><span class="dot"></span><span class="chip-label">Engine</span><span class="chip-value" id="engine-value">standby</span></li>
+      <li class="chip"><span class="dot ok"></span><span class="chip-label">Model</span><span class="chip-value">llama-3.3-70b</span></li>
+      <li class="chip" id="chip-key"><span class="dot"></span><span class="chip-label">Key</span><span class="chip-value" id="key-value">missing</span></li>
+      <li class="chip"><span class="dot ok"></span><span class="chip-label">Storage</span><span class="chip-value">on-device</span></li>
+    </ul>
+  </header>
 
-    <h2>Knowledge Base</h2>
-    <label for="files">Upload company documents</label>
-    <input id="files" type="file" accept="application/pdf" multiple>
-    <button id="ingest" disabled>Ingest Knowledge</button>
-    <div id="ingest-status" class="status" role="status" aria-live="polite"></div>
+  <div class="layout">
+    <!-- ============ Knowledge base ============ -->
+    <aside class="panel panel-kb" aria-labelledby="kb-title">
+      <h2 class="panel-title" id="kb-title"><span class="idx">01</span>Knowledge Base</h2>
 
-    <p id="doc-summary" class="hint">No documents yet.</p>
-    <ul id="doc-list" class="doc-list" aria-label="Indexed documents"></ul>
-    <button id="clear-all" type="button" disabled>Delete all documents</button>
-    <p class="hint">Documents are indexed and saved only in this browser.</p>
-  </aside>
+      <label class="drop" id="drop-zone" for="files">
+        <input id="files" type="file" accept="application/pdf" multiple>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <span class="drop-title">Drop PDFs or <u>browse</u></span>
+        <span class="drop-sub" id="drop-sub">Upload company documents</span>
+      </label>
+      <button id="ingest" class="btn btn-primary" disabled>Ingest Knowledge</button>
 
-  <main>
-    <header>
-      <h1>🔒 VaultAI</h1>
-      <p class="caption">Secure. Private. Local. | Powered by Llama 3.3 &amp; Groq</p>
-      <p class="privacy">Your PDFs are read and indexed entirely in this browser. Only the few passages relevant to your question are sent to Groq.</p>
-    </header>
+      <div class="progress" id="progress" hidden><div class="progress-bar" id="progress-bar"></div></div>
+      <div id="ingest-status" class="status" role="status" aria-live="polite"></div>
 
-    <form id="ask-form">
-      <label for="question">Ask a question across all documents:</label>
-      <div class="ask-row">
-        <input id="question" type="text" autocomplete="off">
-        <button id="ask" type="submit">Ask</button>
-        <button id="cancel" type="button" hidden>Cancel</button>
+      <div class="section-head">
+        <span>Indexed</span>
+        <span id="doc-summary" class="muted">No documents yet.</span>
       </div>
-    </form>
+      <ul id="doc-list" class="doc-list" aria-label="Indexed documents"></ul>
+      <button id="clear-all" class="btn btn-ghost btn-danger" type="button" disabled>Delete all documents</button>
 
-    <div id="warning" class="warning" hidden></div>
-    <section id="answer" class="answer" hidden></section>
-    <details id="sources" hidden>
-      <summary>View Sources</summary>
-      <div id="sources-list"></div>
-    </details>
-  </main>
+      <div class="section-head"><span>Access</span></div>
+      <label class="field-label" for="api-key">Groq API key</label>
+      <input id="api-key" class="input" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
+      <label class="check"><input id="remember-key" type="checkbox"> Remember on this device</label>
+      <p class="hint">Free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>. Stored only in this browser.</p>
+    </aside>
+
+    <!-- ============ Query console ============ -->
+    <main class="panel panel-console" aria-labelledby="console-title">
+      <h2 class="panel-title" id="console-title"><span class="idx">02</span>Query Console</h2>
+
+      <dl class="kpis">
+        <div class="kpi"><dt>Documents</dt><dd id="kpi-docs">0</dd></div>
+        <div class="kpi"><dt>Pages</dt><dd id="kpi-pages">0</dd></div>
+        <div class="kpi"><dt>Chunks</dt><dd id="kpi-chunks">0</dd></div>
+        <div class="kpi"><dt>Last answer</dt><dd id="kpi-latency">—</dd></div>
+      </dl>
+
+      <form id="ask-form" class="ask">
+        <label for="question" class="field-label">Ask a question across all documents:</label>
+        <div class="ask-row">
+          <span class="prompt-glyph" aria-hidden="true">&gt;</span>
+          <input id="question" class="input input-console" type="text" autocomplete="off" placeholder="e.g. How many days of annual leave do employees get?">
+          <button id="ask" class="btn btn-primary" type="submit">Ask</button>
+          <button id="cancel" class="btn btn-ghost" type="button" hidden>Cancel</button>
+        </div>
+      </form>
+
+      <div id="warning" class="warning" hidden></div>
+
+      <section class="answer-wrap" aria-live="polite">
+        <div class="empty" id="answer-empty">
+          <p class="empty-title">Awaiting query</p>
+          <p class="muted">Your PDFs are read and indexed entirely in this browser. Only the few passages relevant to your question are sent to Groq.</p>
+        </div>
+        <div id="answer" class="answer" hidden></div>
+        <p id="answer-meta" class="answer-meta" hidden></p>
+      </section>
+    </main>
+
+    <!-- ============ Retrieval ============ -->
+    <aside class="panel panel-sources" aria-labelledby="sources-title">
+      <h2 class="panel-title" id="sources-title"><span class="idx">03</span>Retrieval</h2>
+      <p class="muted" id="sources-empty">Retrieved passages and their similarity appear here.</p>
+      <section id="sources" hidden>
+        <div id="sources-list" class="sources-list"></div>
+      </section>
+    </aside>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>
