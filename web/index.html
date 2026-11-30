@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VaultAI | Secure Enterprise RAG</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔒</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <h2>Settings</h2>
+    <label for="api-key">Groq API key</label>
+    <input id="api-key" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
+    <label class="check"><input id="remember-key" type="checkbox"> Remember on this device</label>
+    <p class="hint">Get a free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>. It is stored only in your browser.</p>
+
+    <h2>Knowledge Base</h2>
+    <label for="files">Upload company documents</label>
+    <input id="files" type="file" accept="application/pdf" multiple>
+    <button id="ingest" disabled>Ingest Knowledge</button>
+    <div id="ingest-status" class="status" role="status" aria-live="polite"></div>
+  </aside>
+
+  <main>
+    <header>
+      <h1>🔒 VaultAI</h1>
+      <p class="caption">Secure. Private. Local. | Powered by Llama 3.3 &amp; Groq</p>
+      <p class="privacy">Your PDFs are read and indexed entirely in this browser. Only the few passages relevant to your question are sent to Groq.</p>
+    </header>
+
+    <form id="ask-form">
+      <label for="question">Ask a question across all documents:</label>
+      <div class="ask-row">
+        <input id="question" type="text" autocomplete="off">
+        <button id="ask" type="submit">Ask</button>
+      </div>
+    </form>
+
+    <div id="warning" class="warning" hidden></div>
+    <section id="answer" class="answer" hidden></section>
+    <details id="sources" hidden>
+      <summary>View Sources</summary>
+      <div id="sources-list"></div>
+    </details>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

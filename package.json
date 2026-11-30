@@ -1,0 +1,10 @@
+{
+  "name": "vault-ai-rag",
+  "private": true,
+  "type": "module",
+  "description": "VaultAI: browser-only RAG over your PDFs, hosted on GitHub Pages.",
+  "scripts": {
+    "test": "node --test tests/rag.test.mjs",
+    "start": "npx --yes serve web -l 8000"
+  }
+}

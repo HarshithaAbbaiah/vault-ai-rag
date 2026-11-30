@@ -1,11 +1,13 @@
 # 🔒 VaultAI | Secure Enterprise RAG System
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://share.streamlit.io)
-![Python](https://img.shields.io/badge/Python-3.11-blue?style=flat&logo=python)
+[![Deploy to GitHub Pages](https://github.com/HarshithaAbbaiah/vault-ai-rag/actions/workflows/pages.yml/badge.svg)](https://github.com/HarshithaAbbaiah/vault-ai-rag/actions/workflows/pages.yml)
+![JavaScript](https://img.shields.io/badge/Runs_in-Browser-yellow?style=flat&logo=javascript)
 ![Llama 3.3](https://img.shields.io/badge/AI_Model-Llama_3.3_70B-purple?style=flat)
-![Status](https://img.shields.io/badge/Status-Deployed-success)
+![Cost](https://img.shields.io/badge/Hosting-Free-success)
 
 > **A privacy-first Retrieval-Augmented Generation (RAG) engine enabling secure, local-first document analysis.**
+
+**Live app:** https://harshithaabbaiah.github.io/vault-ai-rag/
 
 
 
@@ -21,18 +23,27 @@ The goal was to engineer a **secure, deployable RAG (Retrieval-Augmented Generat
 3.  **Verifiability:** AI answers must cite specific sources to prevent hallucinations.
 
 ### The Technical Solution
-I architected **VaultAI** using a **Hybrid Local-Cloud strategy** to balance security with performance:
-* **Ingestion Engine:** Utilized `PyPDF` and `LangChain` to ingest and chunk multi-page PDFs.
-* **Local Vectorization:** Implemented `HuggingFace (all-MiniLM-L6-v2)` embeddings running **locally on the CPU**. This ensures raw document text is converted to vectors without ever touching an external API.
-* **Vector Database:** Deployed `FAISS` for high-speed, local similarity search.
-* **Inference Layer:** Integrated **Groq's LPU (Language Processing Unit)** API running **Llama 3.3 (70B)**.
-    * *Security Protocol:* Only the specific retrieved paragraph (context) is sent to the API, not the full document.
-    * *Constraint:* Configured the API for "Transient Processing" (Zero Data Retention).
+I architected **VaultAI** using a **Hybrid Local-Cloud strategy** to balance security with performance. The whole pipeline runs **inside the user's browser** and is served as a static site from GitHub Pages, so there is no server to run or pay for:
+* **Ingestion Engine:** `pdf.js` extracts text from multi-page PDFs, which is then chunked (1000 characters, 200 overlap) with a recursive character splitter.
+* **Local Vectorization:** `all-MiniLM-L6-v2` embeddings run **in the browser** through `transformers.js` (ONNX/WebAssembly). Raw document text is converted to vectors without ever touching an external API.
+* **Vector Search:** In-memory cosine similarity over the normalised embeddings (top 4 chunks).
+* **Inference Layer:** **Groq's LPU (Language Processing Unit)** API running **Llama 3.3 (70B)**.
+    * *Security Protocol:* Only the specific retrieved passages (context) are sent to the API, never the full document.
+    * *Bring your own key:* Each user enters their own free Groq key. It stays in their browser and is never committed to the repo.
 
 ### The Outcome
-* **Performance:** Achieved **sub-second latency** for queries across 100+ page documents using Groq's LPU acceleration.
-* **Accuracy:** Reduced hallucination rates by implementing a strict "Answer based ONLY on context" prompt template with mandatory source citations.
-* **Scalability:** Successfully deployed to Streamlit Community Cloud with a CI/CD pipeline via GitHub.
+* **Performance:** Fast answers across 100+ page documents using Groq's LPU acceleration.
+* **Accuracy:** A strict "Answer based ONLY on context" prompt template, with every answer showing its source file and page.
+* **Zero-cost deployment:** Static hosting on GitHub Pages, with tests and deployment automated by GitHub Actions on every push to `main`.
+
+### Free Stack
+| Layer | Tool | Cost |
+|---|---|---|
+| Hosting | GitHub Pages | Free |
+| CI/CD | GitHub Actions | Free |
+| PDF parsing | pdf.js | Free, open source |
+| Embeddings | transformers.js + all-MiniLM-L6-v2 | Free, runs in browser |
+| LLM | Groq API (Llama 3.3 70B) | Free tier |
 
 ---
 
@@ -42,29 +53,33 @@ I architected **VaultAI** using a **Hybrid Local-Cloud strategy** to balance sec
 
 ## How to Run Locally
 
-Prerequisites: Python 3.11+
+Prerequisites: [Node.js 18+](https://nodejs.org) (only for the dev server and tests; the app itself has no build step).
 
-**1. Clone the Repository**
-
-
-git clone [https://github.com/your-username/vault-ai-rag.git](https://github.com/your-username/vault-ai-rag.git)
+```bash
+git clone https://github.com/HarshithaAbbaiah/vault-ai-rag.git
 cd vault-ai-rag
-Install Dependencies
+npm start        # serves web/ at http://localhost:8000
+npm test         # runs the chunking / retrieval unit tests
+```
 
+Open http://localhost:8000, paste your Groq API key (free at [console.groq.com/keys](https://console.groq.com/keys)) in the sidebar, upload PDFs, click **Ingest Knowledge**, and ask away. The first ingest downloads the ~25 MB embedding model, which the browser then caches.
 
-**2. Create virtual environment**
+## Deploying to GitHub Pages
 
-python -m venv venv
-.\venv\Scripts\activate
+1. In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions** (one-time).
+2. Push to `main`. The workflow in `.github/workflows/pages.yml` runs the tests and publishes the `web/` folder.
 
-**3. Install packages**
+## Project Structure
 
-pip install -r requirements.txt
-Configure Credentials Create a .env file in the root directory:
-GROQ_API_KEY=gsk_your_actual_key_here
-
-**4. Launch App**
-streamlit run app.py
+```
+web/
+  index.html   UI
+  style.css    Styles (light and dark mode)
+  app.js       PDF reading, embeddings, Groq calls
+  rag.js       Chunking, similarity search, prompt (pure functions, unit tested)
+tests/         Node unit tests for rag.js
+app.py         Original Streamlit version (legacy, not deployed)
+```
 
 
 
