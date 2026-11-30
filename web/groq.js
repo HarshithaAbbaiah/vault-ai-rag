@@ -15,14 +15,45 @@ function defaultSleep(ms, signal) {
   });
 }
 
+/** Read an OpenAI-style server-sent-event stream, calling onToken with the text so far. */
+async function readStream(body, onToken) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let text = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") return text;
+      const event = JSON.parse(data);
+      if (event.error) throw new Error(`Groq API error: ${event.error.message ?? "stream failed"}`);
+      const piece = event.choices?.[0]?.delta?.content;
+      if (piece) {
+        text += piece;
+        onToken(text);
+      }
+    }
+  }
+  return text;
+}
+
 /**
  * Ask Groq a single-turn question and return the answer text.
+ * With `onToken`, the answer is streamed and onToken(textSoFar) is called as it arrives.
  * Throws a readable Error on failure; throws the abort reason (AbortError) if `signal` is aborted.
  */
 export async function askGroq({
   apiKey,
   prompt,
   signal,
+  onToken,
   fetchImpl = (...args) => fetch(...args),
   sleep = defaultSleep,
   timeoutMs = TIMEOUT_MS,
@@ -45,6 +76,7 @@ export async function askGroq({
           temperature: TEMPERATURE,
           max_tokens: MAX_TOKENS,
           messages: [{ role: "user", content: prompt }],
+          ...(onToken ? { stream: true } : {}),
         }),
         signal: combined,
       });
@@ -67,6 +99,7 @@ export async function askGroq({
       throw new Error(`Groq API error ${res.status}${detail ? `: ${detail}` : ""}`);
     }
 
+    if (onToken) return readStream(res.body, onToken);
     const data = await res.json();
     return data.choices[0].message.content;
   }

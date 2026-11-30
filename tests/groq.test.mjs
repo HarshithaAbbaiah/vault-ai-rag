@@ -57,6 +57,38 @@ test("times out when Groq does not answer", async () => {
   await assert.rejects(askGroq({ apiKey: "k", prompt: "p", fetchImpl, timeoutMs: 20 }), /timed out/i);
 });
 
+function sseResponse(events, { split = 7 } = {}) {
+  // Emit the SSE payload in awkward fixed-size pieces to exercise line buffering.
+  const payload = events.map((e) => `data: ${typeof e === "string" ? e : JSON.stringify(e)}\n\n`).join("");
+  const bytes = new TextEncoder().encode(payload);
+  const body = new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < bytes.length; i += split) controller.enqueue(bytes.slice(i, i + split));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+}
+const delta = (content) => ({ choices: [{ delta: { content } }] });
+
+test("streams tokens when onToken is given", async () => {
+  let sentBody;
+  const fetchImpl = async (url, init) => {
+    sentBody = JSON.parse(init.body);
+    return sseResponse([delta("Hel"), delta("lo "), { choices: [{ delta: {} }] }, delta("wörld [1]"), "[DONE]"]);
+  };
+  const seen = [];
+  const answer = await askGroq({ apiKey: "k", prompt: "p", fetchImpl, onToken: (text) => seen.push(text) });
+  assert.equal(sentBody.stream, true);
+  assert.equal(answer, "Hello wörld [1]");
+  assert.deepEqual(seen, ["Hel", "Hello ", "Hello wörld [1]"]);
+});
+
+test("a stream error event is raised", async () => {
+  const fetchImpl = async () => sseResponse([delta("partial"), { error: { message: "overloaded" } }]);
+  await assert.rejects(askGroq({ apiKey: "k", prompt: "p", fetchImpl, onToken: () => {} }), /overloaded/);
+});
+
 test("caller can cancel", async () => {
   const controller = new AbortController();
   const fetchImpl = (url, init) =>

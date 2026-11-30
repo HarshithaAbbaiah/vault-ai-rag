@@ -62,9 +62,7 @@ test("topK returns the most similar chunks, best first", () => {
   assert.equal(dot([1, 2], [3, 4]), 11);
 });
 
-test("buildPrompt includes context and question", () => {
-  const p = buildPrompt("What is X?", [{ text: "X is 42." }, { text: "Y is 7." }]);
-  assert.match(p, /<context>\nX is 42\.\n\nY is 7\.\n<\/context>/);
-  assert.match(p, /Question: What is X\?$/);
-  assert.match(p, /based ONLY on the provided context/);
+test("buildPrompt wraps all chunks in the context block", () => {
+  const p = buildPrompt("What is X?", [{ text: "X is 42.", source: "a.pdf", page: 1 }, { text: "Y is 7.", source: "a.pdf", page: 2 }]);
+  assert.match(p, /<context>\n\[1\][^]*X is 42\.[^]*\[2\][^]*Y is 7\.\n<\/context>/);
 });

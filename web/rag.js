@@ -87,15 +87,29 @@ export function topK(queryVec, chunks, k = TOP_K) {
     .slice(0, k);
 }
 
-/** Same instructions as the original Streamlit prompt template. */
+/**
+ * The original Streamlit instructions, plus numbered sources so the model can cite them.
+ */
 export function buildPrompt(question, contextChunks) {
-  const context = contextChunks.map((c) => c.text).join("\n\n");
+  const context = contextChunks
+    .map((c, i) => `[${i + 1}] (${c.source}, page ${c.page})\n${c.text}`)
+    .join("\n\n");
   return `You are a corporate assistant. Answer the question based ONLY on the provided context.
 If the answer is not in the context, say "I don't find that information in the internal documents."
+Cite the sources you used with their numbers in square brackets, for example [1] or [2][3].
 
 <context>
 ${context}
 </context>
 
 Question: ${question}`;
+}
+
+/** Source numbers (1..max) cited in an answer, e.g. "[1]", "[2][3]" or "[1, 4]". Sorted, unique. */
+export function parseCitations(text, max) {
+  const found = new Set();
+  for (const m of text.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
+    for (const n of m[1].split(",").map(Number)) if (n >= 1 && n <= max) found.add(n);
+  }
+  return [...found].sort((a, b) => a - b);
 }

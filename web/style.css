@@ -122,8 +122,16 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .doc-meta { color: var(--muted); font-size: .75rem; white-space: nowrap; }
 .icon-button { padding: 2px 8px; font-size: .8rem; }
 
-.answer { margin-top: 24px; white-space: pre-wrap; }
+.answer { margin-top: 24px; }
 .answer.loading { color: var(--muted); }
+.answer > :first-child { margin-top: 0; }
+.answer pre { overflow-x: auto; padding: 10px; background: var(--panel); border-radius: 6px; }
+.answer code { font-size: .9em; }
+.answer table { border-collapse: collapse; }
+.answer th, .answer td { border: 1px solid var(--border); padding: 4px 8px; }
+a.cite { text-decoration: none; font-size: .8em; vertical-align: super; color: var(--accent); }
+.source.cited h3 { color: var(--accent); }
+.source-meta { font-weight: normal; color: var(--muted); font-size: .8em; }
 
 details {
   margin-top: 20px;

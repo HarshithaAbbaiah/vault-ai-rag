@@ -1,6 +1,9 @@
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { chunkPages, topK, buildPrompt } from "./rag.js";
+import { chunkPages, buildPrompt, parseCitations, TOP_K } from "./rag.js";
+import { BM25, tokenize, hybridSearch } from "./retrieval.js";
+import { joinTextItems, stripRepeatedLines } from "./pdftext.js";
+import { renderAnswer } from "./render.js";
 import { askGroq } from "./groq.js";
 import { Embedder } from "./embedder.js";
 import { openStore } from "./store.js";
@@ -34,6 +37,7 @@ const els = {
 
 // The in-memory "brain": [{ text, source, page, docId, vector }], mirrored from IndexedDB.
 let index = [];
+let bm25 = null; // keyword index over `index`, rebuilt lazily when the index changes
 let store = null; // null if IndexedDB is unavailable (e.g. some private-browsing modes)
 let busy = false;
 
@@ -67,6 +71,7 @@ function setBusy(value) {
 async function refreshKnowledgeBase() {
   const docs = store ? await store.listDocuments() : [];
   if (store) index = await store.loadChunks();
+  bm25 = null;
   els.docList.replaceChildren(
     ...docs.map((d) => {
       const li = document.createElement("li");
@@ -115,11 +120,10 @@ async function readPdf(file) {
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const content = await (await pdf.getPage(n)).getTextContent();
-    const text = content.items.map((it) => it.str + (it.hasEOL ? "\n" : "")).join("");
-    pages.push({ text, source: file.name, page: n });
+    pages.push({ text: joinTextItems(content.items), source: file.name, page: n });
   }
   await pdf.destroy();
-  return { id, pages };
+  return { id, pages: stripRepeatedLines(pages) };
 }
 
 els.files.addEventListener("change", () => setBusy(busy));
@@ -170,6 +174,7 @@ els.ingest.addEventListener("click", async () => {
         .concat(parsed.flatMap(({ doc, chunks }) => chunks.map((c) => ({ ...c, docId: doc.id }))));
     }
     await refreshKnowledgeBase();
+    bm25 = null;
 
     els.files.value = "";
     const summary = `Brain Updated! ${allChunks.length} chunks indexed.`;
@@ -203,13 +208,19 @@ function showWarning(text, isError = false) {
   els.warning.hidden = false;
 }
 
-function renderSources(hits) {
+function renderSources(hits, cited) {
   els.sourcesList.replaceChildren(
-    ...hits.map(({ chunk }) => {
+    ...hits.map(({ chunk, score }, i) => {
+      const n = i + 1;
       const div = document.createElement("div");
-      div.className = "source";
+      div.className = `source${cited.includes(n) ? " cited" : ""}`;
+      div.id = `source-${n}`;
       const h = document.createElement("h3");
-      h.textContent = `📄 Source: ${chunk.source}, page ${chunk.page}`;
+      h.textContent = `[${n}] 📄 Source: ${chunk.source}, page ${chunk.page}`;
+      const meta = document.createElement("span");
+      meta.className = "source-meta";
+      meta.textContent = `${cited.includes(n) ? "cited · " : ""}similarity ${score.toFixed(2)}`;
+      h.append(" ", meta);
       const p = document.createElement("p");
       p.textContent = chunk.text;
       div.append(h, p);
@@ -218,6 +229,11 @@ function renderSources(hits) {
   );
   els.sources.hidden = false;
 }
+
+// Open the sources panel when a citation is clicked.
+els.answer.addEventListener("click", (e) => {
+  if (e.target.closest("a.cite")) els.sources.open = true;
+});
 
 let pending = null;
 
@@ -242,15 +258,29 @@ els.form.addEventListener("submit", async (e) => {
   pending = new AbortController();
   try {
     const [queryVec] = await embedder.embed([question]);
-    const hits = topK(queryVec, index);
+    bm25 ??= new BM25(index.map((c) => tokenize(c.text)));
+    const hits = hybridSearch({ queryVec, queryText: question, chunks: index, bm25, k: TOP_K });
+
+    // Stream the answer, re-rendering at most once per animation frame.
+    let latest = "";
+    let frame = 0;
     const answer = await askGroq({
       apiKey,
       prompt: buildPrompt(question, hits.map((h) => h.chunk)),
       signal: pending.signal,
+      onToken: (text) => {
+        latest = text;
+        els.answer.className = "answer streaming";
+        frame ||= requestAnimationFrame(() => {
+          frame = 0;
+          renderAnswer(els.answer, latest, hits.length);
+        });
+      },
     });
-    els.answer.textContent = answer;
+    cancelAnimationFrame(frame);
+    renderAnswer(els.answer, answer, hits.length);
     els.answer.className = "answer";
-    renderSources(hits);
+    renderSources(hits, parseCitations(answer, hits.length));
   } catch (err) {
     els.answer.hidden = true;
     if (err.name === "AbortError") {
