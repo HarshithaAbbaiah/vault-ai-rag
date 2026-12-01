@@ -87,15 +87,24 @@ export function topK(queryVec, chunks, k = TOP_K) {
     .slice(0, k);
 }
 
+export const NOT_FOUND = "I don't find that information in the internal documents.";
+
 /**
- * The original Streamlit instructions, plus numbered sources so the model can cite them.
+ * Grounded-QA instructions with numbered sources so the model can cite them.
+ *
+ * "Answer ONLY from the context" on its own made gpt-oss refuse whenever the question's wording
+ * didn't literally match the document (asked about "the first two weeks", the handbook says "the
+ * first 30 calendar days"), and drop conditions (naming one approver where two are required).
+ * Allowing conclusions that follow directly from the context fixes both while keeping refusals
+ * for questions the documents don't cover.
  */
 export function buildPrompt(question, contextChunks) {
   const context = contextChunks
     .map((c, i) => `[${i + 1}] (${c.source}, page ${c.page})\n${c.text}`)
     .join("\n\n");
-  return `You are a corporate assistant. Answer the question based ONLY on the provided context.
-If the answer is not in the context, say "I don't find that information in the internal documents."
+  return `You are a corporate assistant. Answer the question using ONLY the provided context.
+Use reasoning that follows directly from the context: for example, a rule covering "the first 30 days" also answers a question about "the first two weeks". Include every condition, exception and approval the context gives that applies.
+If the context does not contain the information needed, say "${NOT_FOUND}" Do not use outside knowledge.
 Cite the sources you used with their numbers in square brackets, for example [1] or [2][3].
 
 <context>

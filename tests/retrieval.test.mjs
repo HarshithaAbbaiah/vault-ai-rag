@@ -118,7 +118,7 @@ test("buildPrompt numbers sources with file and page and asks for citations", ()
   ]);
   assert.match(p, /\[1\] \(a\.pdf, page 3\)\nX is 42\./);
   assert.match(p, /\[2\] \(b\.pdf, page 1\)\nY is 7\./);
-  assert.match(p, /based ONLY on the provided context/);
+  assert.match(p, /using ONLY the provided context/);
   assert.match(p, /I don't find that information in the internal documents\./);
   assert.match(p, /\[1\]/);
   assert.match(p, /Question: What is X\?$/);

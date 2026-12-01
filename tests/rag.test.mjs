@@ -73,3 +73,12 @@ test("gpt-oss style citations are normalised to [n]", () => {
   assert.equal(normalizeCitations("plain [1] stays"), "plain [1] stays");
   assert.deepEqual(parseCitations("Leave is 27 days【1】; travel is economy【2†L3-L5】.", 4), [1, 2]);
 });
+
+test("buildPrompt keeps refusals, allows direct inference and asks for every condition", () => {
+  const p = buildPrompt("Q?", [{ text: "t", source: "a.pdf", page: 1 }]);
+  assert.match(p, /ONLY the provided context/);
+  assert.match(p, /Do not use outside knowledge/);
+  assert.ok(p.includes(`say "I don't find that information in the internal documents."`));
+  assert.match(p, /follows directly from the context/);
+  assert.match(p, /every condition, exception and approval/);
+});
