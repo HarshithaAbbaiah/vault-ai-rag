@@ -29,7 +29,7 @@
     "@huggingface/transformers": "3.8.1",
     "dompurify": "3.5.0",
     "marked": "15.0.12",
-    "pdfjs-dist": "4.10.38"
+    "pdfjs-dist": "6.5.438"
   },
   "overrides": {
     "sharp": "0.35.6"
