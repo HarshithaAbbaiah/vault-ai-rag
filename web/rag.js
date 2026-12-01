@@ -105,10 +105,18 @@ ${context}
 Question: ${question}`;
 }
 
+/**
+ * Rewrite citation styles other models use into "[n]". gpt-oss writes "【1】", sometimes with a
+ * label ("【1†source】") or several numbers ("【1, 2】").
+ */
+export function normalizeCitations(text) {
+  return text.replace(/【\s*(\d+(?:\s*[,，]\s*\d+)*)\s*(?:†[^】]*)?】/g, (_, nums) => `[${nums.replace(/，/g, ",")}]`);
+}
+
 /** Source numbers (1..max) cited in an answer, e.g. "[1]", "[2][3]" or "[1, 4]". Sorted, unique. */
 export function parseCitations(text, max) {
   const found = new Set();
-  for (const m of text.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
+  for (const m of normalizeCitations(text).matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
     for (const n of m[1].split(",").map(Number)) if (n >= 1 && n <= max) found.add(n);
   }
   return [...found].sort((a, b) => a - b);

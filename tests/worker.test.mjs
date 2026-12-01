@@ -28,9 +28,17 @@ test("forwards a fixed, capped request to Groq with the secret key", async () =>
   assert.equal(sent.url, GROQ_URL);
   assert.equal(sent.init.headers.Authorization, "Bearer gsk_secret");
   assert.deepEqual(JSON.parse(sent.init.body), {
-    model: MODEL, temperature: TEMPERATURE, max_tokens: MAX_TOKENS,
+    model: MODEL, temperature: TEMPERATURE, max_tokens: MAX_TOKENS, reasoning_effort: "low",
     messages: [{ role: "user", content: "How many days?" }],
   });
+});
+
+test("the model can be overridden with GROQ_MODEL", async () => {
+  let sent;
+  const fetchImpl = async (url, init) => { sent = JSON.parse(init.body); return groqOk(); };
+  await handle(req({ prompt: "p" }), env({ GROQ_MODEL: "qwen/qwen3.6-27b" }), fetchImpl);
+  assert.equal(sent.model, "qwen/qwen3.6-27b");
+  assert.equal(sent.reasoning_effort, undefined);
 });
 
 test("the key never appears in a response", async () => {

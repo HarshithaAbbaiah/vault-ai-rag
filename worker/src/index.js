@@ -11,7 +11,9 @@
 //   so the proxy can't be used as a general-purpose Groq endpoint.
 
 export const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-export const MODEL = "llama-3.3-70b-versatile";
+// llama-3.3-70b-versatile was shut down on Groq's free tier on 2026-08-16; this is Groq's
+// recommended replacement. Override without a code change with the GROQ_MODEL variable.
+export const MODEL = "openai/gpt-oss-120b";
 export const TEMPERATURE = 0.1;
 export const MAX_TOKENS = 1024;
 export const MAX_PROMPT_CHARS = 16_000;
@@ -30,6 +32,20 @@ function corsHeaders(origin) {
     "Access-Control-Expose-Headers": "Retry-After",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
+  };
+}
+
+export function groqBody(env, prompt, stream) {
+  const model = env.GROQ_MODEL || MODEL;
+  return {
+    model,
+    temperature: TEMPERATURE,
+    max_tokens: MAX_TOKENS,
+    // gpt-oss models think before answering; grounded QA over given passages needs little of it,
+    // and low effort keeps answers fast and within the token cap.
+    ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+    messages: [{ role: "user", content: prompt }],
+    ...(stream ? { stream: true } : {}),
   };
 }
 
@@ -68,13 +84,7 @@ export async function handle(request, env, fetchImpl = fetch) {
     upstream = await fetchImpl(GROQ_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.GROQ_API_KEY}` },
-      body: JSON.stringify({
-        model: MODEL,
-        temperature: TEMPERATURE,
-        max_tokens: MAX_TOKENS,
-        messages: [{ role: "user", content: prompt }],
-        ...(stream ? { stream: true } : {}),
-      }),
+      body: JSON.stringify(groqBody(env, prompt, stream)),
       signal: request.signal,
     });
   } catch {

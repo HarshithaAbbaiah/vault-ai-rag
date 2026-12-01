@@ -2,7 +2,7 @@
 
 [![Deploy to GitHub Pages](https://github.com/HarshithaAbbaiah/vault-ai-rag/actions/workflows/pages.yml/badge.svg)](https://github.com/HarshithaAbbaiah/vault-ai-rag/actions/workflows/pages.yml)
 ![JavaScript](https://img.shields.io/badge/Runs_in-Browser-yellow?style=flat&logo=javascript)
-![Llama 3.3](https://img.shields.io/badge/AI_Model-Llama_3.3_70B-purple?style=flat)
+![GPT-OSS 120B](https://img.shields.io/badge/AI_Model-GPT--OSS_120B-purple?style=flat)
 ![Cost](https://img.shields.io/badge/Hosting-Free-success)
 
 > **A privacy-first Retrieval-Augmented Generation (RAG) engine enabling secure, local-first document analysis.**
@@ -27,7 +27,7 @@ I architected **VaultAI** using a **Hybrid Local-Cloud strategy** to balance sec
 * **Ingestion Engine:** `pdf.js` extracts text from multi-page PDFs, which is then chunked (1000 characters, 200 overlap) with a recursive character splitter.
 * **Local Vectorization:** `all-MiniLM-L6-v2` embeddings run **in the browser** through `transformers.js` (ONNX/WebAssembly). Raw document text is converted to vectors without ever touching an external API.
 * **Vector Search:** In-memory cosine similarity over the normalised embeddings (top 4 chunks).
-* **Inference Layer:** **Groq's LPU (Language Processing Unit)** API running **Llama 3.3 (70B)**.
+* **Inference Layer:** **Groq's LPU (Language Processing Unit)** API running **OpenAI gpt-oss-120b** (open-weight). It replaced Llama 3.3 70B when Groq retired that model in August 2026.
     * *Security Protocol:* Only the specific retrieved passages (context) are sent to the API, never the full document.
     * *No key needed:* Questions go through a small free Cloudflare Worker ([`worker/`](worker/README.md)) that holds the Groq key as a secret, with an origin allowlist and a per-visitor rate limit. Visitors never paste a key, and the key is never in the browser or the repo.
 
@@ -43,7 +43,7 @@ I architected **VaultAI** using a **Hybrid Local-Cloud strategy** to balance sec
 | CI/CD | GitHub Actions | Free |
 | PDF parsing | pdf.js | Free, open source |
 | Embeddings | transformers.js + all-MiniLM-L6-v2 | Free, runs in browser |
-| LLM | Groq API (Llama 3.3 70B) | Free tier |
+| LLM | Groq API (gpt-oss-120b) | Free tier |
 | Key proxy | Cloudflare Workers | Free tier |
 
 ---

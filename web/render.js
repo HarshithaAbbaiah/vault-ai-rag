@@ -1,6 +1,7 @@
 // Safe Markdown rendering of model answers, with [n] citations linked to their sources.
 import { marked } from "marked";
 import DOMPurify from "dompurify";
+import { normalizeCitations } from "./rag.js";
 
 marked.setOptions({ gfm: true, breaks: true });
 
@@ -45,7 +46,7 @@ function linkCitations(root, maxSource) {
 
 /** Render answer Markdown into `el` safely. */
 export function renderAnswer(el, markdown, maxSource) {
-  el.innerHTML = DOMPurify.sanitize(marked.parse(markdown), {
+  el.innerHTML = DOMPurify.sanitize(marked.parse(normalizeCitations(markdown)), {
     USE_PROFILES: { html: true },
     // Answers are text: no images (could beacon), media, forms or embedded content.
     FORBID_TAGS: ["img", "picture", "video", "audio", "source", "iframe", "form", "input", "button", "style"],

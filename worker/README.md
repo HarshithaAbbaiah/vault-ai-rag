@@ -2,7 +2,7 @@
 
 A tiny Cloudflare Worker that holds the Groq API key so visitors to VaultAI don't need their own.
 The browser sends `{ prompt, stream }` to `POST /chat`. The Worker adds the key and forwards a
-fixed request (Llama 3.3 70B, temperature 0.1, at most 1024 tokens) to Groq, then streams the
+fixed request (gpt-oss-120b with low reasoning effort, temperature 0.1, at most 1024 tokens) to Groq, then streams the
 answer back.
 
 The key is stored as a Cloudflare secret. It is never in this repository and never reaches the
@@ -50,3 +50,15 @@ the placeholder.
 - **Logs:** `npx wrangler tail` streams live requests and errors.
 
 Unit tests for the Worker are in `tests/worker.test.mjs` and run with `npm test`.
+
+## Changing the model
+
+Groq retires models from time to time (Llama 3.3 70B was shut down in August 2026). To switch
+without a code change, set a variable and redeploy:
+
+```bash
+npx wrangler deploy --var GROQ_MODEL:qwen/qwen3.6-27b
+```
+
+Or add `GROQ_MODEL = "..."` under `[vars]` in `wrangler.toml` to make it permanent. Current
+models are listed at [console.groq.com/docs/models](https://console.groq.com/docs/models).

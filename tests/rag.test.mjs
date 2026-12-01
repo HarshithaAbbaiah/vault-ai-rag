@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { splitText, chunkPages, topK, buildPrompt, dot } from "../web/rag.js";
+import { splitText, chunkPages, topK, buildPrompt, dot, normalizeCitations, parseCitations } from "../web/rag.js";
 
 test("short text stays a single chunk", () => {
   assert.deepEqual(splitText("hello world"), ["hello world"]);
@@ -65,4 +65,11 @@ test("topK returns the most similar chunks, best first", () => {
 test("buildPrompt wraps all chunks in the context block", () => {
   const p = buildPrompt("What is X?", [{ text: "X is 42.", source: "a.pdf", page: 1 }, { text: "Y is 7.", source: "a.pdf", page: 2 }]);
   assert.match(p, /<context>\n\[1\][^]*X is 42\.[^]*\[2\][^]*Y is 7\.\n<\/context>/);
+});
+
+test("gpt-oss style citations are normalised to [n]", () => {
+  assert.equal(normalizeCitations("27 days【1】."), "27 days[1].");
+  assert.equal(normalizeCitations("see 【2†source】 and 【1, 3】"), "see [2] and [1, 3]");
+  assert.equal(normalizeCitations("plain [1] stays"), "plain [1] stays");
+  assert.deepEqual(parseCitations("Leave is 27 days【1】; travel is economy【2†L3-L5】.", 4), [1, 2]);
 });
