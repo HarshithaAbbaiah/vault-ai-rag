@@ -1,0 +1,12 @@
+# Store text with LF line endings and check it out as LF on every OS,
+# so Windows and Linux (CI) produce identical files and diffs.
+* text=auto eol=lf
+
+# Binary files: never touch line endings or try to diff them.
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.pdf   binary
+*.woff2 binary
+*.wasm  binary
+*.onnx  binary

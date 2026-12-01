@@ -1,14 +1,30 @@
-venv/
+# Dependencies
 node_modules/
+
+# Build output
 dist/
+
+# Downloaded at build time by scripts/fetch-assets.mjs
 web/public/models/
 web/public/ort/
-.env
-__pycache__/
-*.pdf
-temp_*
-.DS_Store
+
+# Test output
 test-results/
 playwright-report/
+*.pdf
+
+# Cloudflare Worker local state and dev secrets
 worker/.wrangler/
 .dev.vars
+
+# Local environment and tool settings
+.env
+.env.*
+venv/
+.claude/
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
