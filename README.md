@@ -29,7 +29,7 @@ I architected **VaultAI** using a **Hybrid Local-Cloud strategy** to balance sec
 * **Vector Search:** In-memory cosine similarity over the normalised embeddings (top 4 chunks).
 * **Inference Layer:** **Groq's LPU (Language Processing Unit)** API running **Llama 3.3 (70B)**.
     * *Security Protocol:* Only the specific retrieved passages (context) are sent to the API, never the full document.
-    * *Bring your own key:* Each user enters their own free Groq key. It stays in their browser and is never committed to the repo.
+    * *No key needed:* Questions go through a small free Cloudflare Worker ([`worker/`](worker/README.md)) that holds the Groq key as a secret, with an origin allowlist and a per-visitor rate limit. Visitors never paste a key, and the key is never in the browser or the repo.
 
 ### The Outcome
 * **Performance:** Fast answers across 100+ page documents using Groq's LPU acceleration.
@@ -44,6 +44,7 @@ I architected **VaultAI** using a **Hybrid Local-Cloud strategy** to balance sec
 | PDF parsing | pdf.js | Free, open source |
 | Embeddings | transformers.js + all-MiniLM-L6-v2 | Free, runs in browser |
 | LLM | Groq API (Llama 3.3 70B) | Free tier |
+| Key proxy | Cloudflare Workers | Free tier |
 
 ---
 
@@ -66,14 +67,15 @@ npx playwright install chromium   # once, for the end-to-end tests
 npm run test:e2e # end-to-end tests in Chromium against dist/ (run `npm run build` first)
 ```
 
-Open http://localhost:8000, paste your Groq API key (free at [console.groq.com/keys](https://console.groq.com/keys)) in the sidebar, upload PDFs, click **Ingest Knowledge**, and ask away. The first ingest downloads the ~25 MB embedding model, which the browser then caches.
+Open http://localhost:5173, upload PDFs, click **Ingest Knowledge**, and ask away. Questions go to the deployed proxy set in `web/config.js`, which accepts `localhost:5173` and `localhost:8000`. The first ingest downloads the ~25 MB embedding model, which the browser then caches.
 
 ## Deploying to GitHub Pages
 
 1. In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions** (one-time).
-2. Push to `main`. The workflow in `.github/workflows/pages.yml` runs the unit tests, builds with Vite, runs the end-to-end tests against the build and publishes `dist/`. Pull requests run the same checks without deploying.
+2. Deploy the Groq proxy and put its URL in `web/config.js` (one-time, see [worker/README.md](worker/README.md)).
+3. Push to `main`. The workflow in `.github/workflows/pages.yml` runs the unit tests, builds with Vite, runs the end-to-end tests against the build and publishes `dist/`. Pull requests run the same checks without deploying.
 
-All code, the embedding model (pinned revision, SHA-256 verified) and the WebAssembly runtime are served from the site itself, and a Content-Security-Policy only allows network calls to `api.groq.com`.
+All code, the embedding model (pinned revision, SHA-256 verified) and the WebAssembly runtime are served from the site itself, and a Content-Security-Policy only allows network calls to the VaultAI proxy.
 
 ## Project Structure
 
@@ -81,9 +83,12 @@ All code, the embedding model (pinned revision, SHA-256 verified) and the WebAss
 web/
   index.html   UI
   style.css    Styles (light and dark mode)
-  app.js       PDF reading, embeddings, Groq calls
+  app.js       PDF reading, embeddings, UI
+  groq.js      Client for the Groq proxy (streaming, retries, cancel)
+  config.js    The proxy URL
   rag.js       Chunking, similarity search, prompt (pure functions, unit tested)
-tests/         Node unit tests for rag.js
+worker/        Cloudflare Worker that holds the Groq key (see worker/README.md)
+tests/         Node unit tests
 tests/e2e/     Playwright end-to-end tests
 ```
 

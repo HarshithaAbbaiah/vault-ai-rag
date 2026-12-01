@@ -1,14 +1,15 @@
 import { test, expect } from "@playwright/test";
-import { makePdf, makeCorruptPdf, policyHtml, mockGroq, watchPage, ingest, ask } from "./helpers.js";
+import { makePdf, makeCorruptPdf, policyHtml, mockGroq, watchPage, ingest, ask, PROXY_HOST } from "./helpers.js";
+import { PROXY_URL } from "../../web/config.js";
 
-test("ingest, ask and get an answer with sources; only Groq is contacted", async ({ page, browser }, testInfo) => {
+test("ingest, ask and get an answer with sources; only the proxy is contacted", async ({ page, browser }, testInfo) => {
   const watch = watchPage(page);
   const groq = await mockGroq(page, "You get **27 days** of paid leave [1].");
   const policy = await makePdf(browser, testInfo, "policy.pdf", policyHtml);
   await page.goto("/");
 
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
-  await expect(page.locator("#key-value")).toHaveText("missing");
+  await expect(page.locator("#api-key")).toHaveCount(0); // no key to paste
 
   // Asking before ingesting shows the original warning.
   await page.fill("#question", "How many leave days?");
@@ -23,14 +24,6 @@ test("ingest, ask and get an answer with sources; only Groq is contacted", async
   await expect(page.locator("#kpi-pages")).toHaveText("2");
   await expect(page.locator("#engine-value")).toHaveText(/wasm|webgpu/);
 
-  // Missing key.
-  await page.click("#ask");
-  await expect(page.locator("#warning")).toHaveText("Please enter your Groq API key in the sidebar.");
-
-  // Ask with a remembered key.
-  await page.fill("#api-key", "gsk_test_key");
-  await page.check("#remember-key");
-  await expect(page.locator("#key-value")).toHaveText("saved");
   await ask(page, "How many leave days?");
 
   await expect(page.locator("#answer strong")).toHaveText("27 days");
@@ -40,21 +33,29 @@ test("ingest, ask and get an answer with sources; only Groq is contacted", async
   await expect(page.locator("#kpi-latency")).not.toHaveText("—");
 
   const req = groq.last();
-  expect(req.headers.authorization).toBe("Bearer gsk_test_key");
-  expect(req.body).toMatchObject({ model: "llama-3.3-70b-versatile", temperature: 0.1, max_tokens: 1024, stream: true });
-  expect(req.body.messages[0].content).toContain("27 days");
-  expect(await page.evaluate(() => localStorage.getItem("vaultai.groqKey"))).toBe("gsk_test_key");
+  expect(req.headers.authorization).toBeUndefined();
+  expect(Object.keys(req.body).sort()).toEqual(["prompt", "stream"]);
+  expect(req.body.stream).toBe(true);
+  expect(req.body.prompt).toContain("27 days");
 
-  expect([...watch.hosts].sort()).toEqual(["api.groq.com", "localhost:4317"]);
+  expect([...watch.hosts].sort()).toEqual(["localhost:4317", PROXY_HOST].sort());
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
+  expect(csp).toContain(`connect-src 'self' ${new URL(PROXY_URL).origin}`);
+  expect(csp).not.toContain("api.groq.com");
+
+  // A key saved by an earlier version of the app is wiped from the browser.
+  await page.evaluate(() => localStorage.setItem("vaultai.groqKey", "gsk_old"));
+  await page.reload();
+  await expect(page.locator("#kpi-docs")).toHaveText("1");
+  expect(await page.evaluate(() => localStorage.getItem("vaultai.groqKey"))).toBeNull();
   expect(watch.errors).toEqual([]);
 });
 
 test("a hung request can be cancelled", async ({ page, browser }, testInfo) => {
   const policy = await makePdf(browser, testInfo, "policy.pdf", policyHtml);
-  await page.route("https://api.groq.com/**", () => { /* never answers */ });
+  await page.route(PROXY_URL, () => { /* never answers */ });
   await page.goto("/");
   await ingest(page, policy);
-  await page.fill("#api-key", "gsk_test");
   await page.fill("#question", "How many leave days?");
   await page.click("#ask");
   await page.click("#cancel");
@@ -75,7 +76,6 @@ test("the knowledge base persists, de-duplicates and can be removed", async ({ p
   await page.reload();
   await expect(names).toHaveText(["policy.pdf"]);
   await expect(page.locator("#ingest-status")).toHaveText("Restored 2 chunks from this browser.");
-  await page.fill("#api-key", "gsk_test");
   await ask(page, "How many leave days?");
   await expect(page.locator("#source-1 h3")).toHaveText("policy.pdf, page 2");
 
@@ -107,10 +107,9 @@ test("hybrid retrieval, header stripping, citations and safe Markdown", async ({
     </div>`).join(""));
   await page.goto("/");
   await ingest(page, report);
-  await page.fill("#api-key", "gsk_test");
   await ask(page, "Which vendor reference code is approved?");
 
-  const prompt = groq.last().body.messages[0].content;
+  const prompt = groq.last().body.prompt;
   expect(prompt).not.toContain("ACME CONFIDENTIAL REPORT");
   expect(prompt).not.toMatch(/Page \d of 4/);
   expect(prompt).toContain("Cite the sources");

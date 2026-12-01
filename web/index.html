@@ -17,7 +17,6 @@
     <ul class="chips" aria-label="System status">
       <li class="chip" id="chip-engine"><span class="dot"></span><span class="chip-label">Engine</span><span class="chip-value" id="engine-value">standby</span></li>
       <li class="chip"><span class="dot ok"></span><span class="chip-label">Model</span><span class="chip-value">llama-3.3-70b</span></li>
-      <li class="chip" id="chip-key"><span class="dot"></span><span class="chip-label">Key</span><span class="chip-value" id="key-value">missing</span></li>
       <li class="chip"><span class="dot ok"></span><span class="chip-label">Storage</span><span class="chip-value">on-device</span></li>
     </ul>
   </header>
@@ -44,12 +43,6 @@
       </div>
       <ul id="doc-list" class="doc-list" aria-label="Indexed documents"></ul>
       <button id="clear-all" class="btn btn-ghost btn-danger" type="button" disabled>Delete all documents</button>
-
-      <div class="section-head"><span>Access</span></div>
-      <label class="field-label" for="api-key">Groq API key</label>
-      <input id="api-key" class="input" type="password" placeholder="gsk_…" autocomplete="off" spellcheck="false">
-      <label class="check"><input id="remember-key" type="checkbox"> Remember on this device</label>
-      <p class="hint">Free key at <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com</a>. Stored only in this browser.</p>
     </aside>
 
     <!-- ============ Query console ============ -->

@@ -1,9 +1,8 @@
-// Groq chat-completions client: timeout, cancellation and 429 retry.
+// Client for the VaultAI Groq proxy (worker/): timeout, cancellation and 429 retry.
+// The proxy holds the Groq API key and fixes the model, temperature and token cap.
 
-export const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-export const GROQ_MODEL = "llama-3.3-70b-versatile";
-export const TEMPERATURE = 0.1; // grounded QA: keep answers close to the context
-export const MAX_TOKENS = 1024;
+import { PROXY_URL } from "./config.js";
+
 export const TIMEOUT_MS = 60_000;
 const MAX_RETRIES = 2;
 const MAX_RETRY_WAIT_MS = 10_000;
@@ -45,13 +44,13 @@ async function readStream(body, onToken) {
 }
 
 /**
- * Ask Groq a single-turn question and return the answer text.
+ * Ask Groq (through the VaultAI proxy) a single-turn question and return the answer text.
  * With `onToken`, the answer is streamed and onToken(textSoFar) is called as it arrives.
  * Throws a readable Error on failure; throws the abort reason (AbortError) if `signal` is aborted.
  */
 export async function askGroq({
-  apiKey,
   prompt,
+  url = PROXY_URL,
   signal,
   onToken,
   fetchImpl = (...args) => fetch(...args),
@@ -68,16 +67,10 @@ export async function askGroq({
 
     let res;
     try {
-      res = await fetchImpl(GROQ_URL, {
+      res = await fetchImpl(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify({
-          model: GROQ_MODEL,
-          temperature: TEMPERATURE,
-          max_tokens: MAX_TOKENS,
-          messages: [{ role: "user", content: prompt }],
-          ...(onToken ? { stream: true } : {}),
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, ...(onToken ? { stream: true } : {}) }),
         signal: combined,
       });
     } finally {
@@ -86,17 +79,19 @@ export async function askGroq({
 
     if (res.status === 429 && attempt < MAX_RETRIES) {
       const retryAfter = Number(res.headers.get("retry-after"));
-      const wait = retryAfter > 0 ? Math.min(retryAfter * 1000, MAX_RETRY_WAIT_MS) : 1000 * 2 ** attempt;
-      await sleep(wait, signal);
-      continue;
+      const wait = retryAfter > 0 ? retryAfter * 1000 : 1000 * 2 ** attempt;
+      // A long wait (e.g. the proxy's per-minute limit) is reported rather than sat through.
+      if (wait <= MAX_RETRY_WAIT_MS) {
+        await sleep(wait, signal);
+        continue;
+      }
     }
 
     if (!res.ok) {
       let detail = "";
       try { detail = (await res.json()).error?.message ?? ""; } catch { /* non-JSON body */ }
-      if (res.status === 401) throw new Error("Invalid Groq API key.");
-      if (res.status === 429) throw new Error("Groq rate limit reached. Wait a moment and try again.");
-      throw new Error(`Groq API error ${res.status}${detail ? `: ${detail}` : ""}`);
+      if (res.status === 429) throw new Error(detail || "Groq rate limit reached. Wait a moment and try again.");
+      throw new Error(`AI service error ${res.status}${detail ? `: ${detail}` : ""}`);
     }
 
     if (onToken) return readStream(res.body, onToken);

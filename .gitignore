@@ -10,3 +10,5 @@ temp_*
 .DS_Store
 test-results/
 playwright-report/
+worker/.wrangler/
+.dev.vars

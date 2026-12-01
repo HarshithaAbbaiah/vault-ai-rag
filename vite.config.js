@@ -1,12 +1,13 @@
 import { defineConfig } from "vite";
+import { PROXY_URL } from "./web/config.js";
 
-// Everything the page needs is served from its own origin; the only external host is Groq.
-// 'wasm-unsafe-eval' is required to compile the ONNX Runtime WebAssembly module.
+// Everything the page needs is served from its own origin; the only external host is the
+// VaultAI Groq proxy (worker/). 'wasm-unsafe-eval' is required to compile the ONNX Runtime module.
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self' blob:",
-  "connect-src 'self' https://api.groq.com",
+  `connect-src 'self' ${new URL(PROXY_URL).origin}`,
   "img-src 'self' data:",
   "style-src 'self'",
   "font-src 'self'",

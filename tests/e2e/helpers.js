@@ -1,4 +1,7 @@
 import { writeFileSync } from "node:fs";
+import { PROXY_URL } from "../../web/config.js";
+
+export const PROXY_HOST = new URL(PROXY_URL).host;
 
 /** Render HTML to a PDF file with Chromium and return its path. */
 export async function makePdf(browser, testInfo, name, html) {
@@ -24,12 +27,12 @@ export const policyHtml = `
   <p>${"Every employee receives exactly 27 days of paid annual leave per year. ".repeat(10)}</p>`;
 
 /**
- * Fake the Groq API. `answer` may be a string or a function returning one.
+ * Fake the VaultAI Groq proxy. `answer` may be a string or a function returning one.
  * Streams SSE when the app asks for it. Returns an object recording the requests.
  */
 export async function mockGroq(page, answer) {
   const calls = [];
-  await page.route("https://api.groq.com/**", (route) => {
+  await page.route(PROXY_URL, (route) => {
     const body = route.request().postDataJSON();
     calls.push({ headers: route.request().headers(), body });
     const content = typeof answer === "function" ? answer(body) : answer;

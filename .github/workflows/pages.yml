@@ -27,6 +27,13 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Check the Groq proxy URL is set
+        if: github.event_name != 'pull_request'
+        run: |
+          if grep -q "YOUR-SUBDOMAIN" web/config.js; then
+            echo "::error file=web/config.js::PROXY_URL is still the placeholder. Deploy worker/ and set its URL first (see worker/README.md)."
+            exit 1
+          fi
       - run: npm ci
       - run: npm test
       - name: Cache embedding model

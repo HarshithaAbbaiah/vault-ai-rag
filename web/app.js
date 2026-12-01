@@ -16,12 +16,13 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 // The embedding model (all-MiniLM-L6-v2, as in the Python version) runs in a Web Worker pool.
 const embedder = new Embedder();
-const KEY_STORAGE = "vaultai.groqKey";
+
+// Earlier versions asked visitors for their own Groq key and could save it here. The key now
+// lives in the VaultAI proxy, so remove any copy left in this browser.
+localStorage.removeItem("vaultai.groqKey");
 
 const $ = (id) => document.getElementById(id);
 const els = {
-  apiKey: $("api-key"),
-  remember: $("remember-key"),
   files: $("files"),
   dropZone: $("drop-zone"),
   dropSub: $("drop-sub"),
@@ -49,8 +50,6 @@ const els = {
   kpiLatency: $("kpi-latency"),
   engineValue: $("engine-value"),
   engineDot: document.querySelector("#chip-engine .dot"),
-  keyValue: $("key-value"),
-  keyDot: document.querySelector("#chip-key .dot"),
 };
 
 // The in-memory "brain": [{ text, source, page, docId, vector }], mirrored from IndexedDB.
@@ -74,27 +73,6 @@ function updateEngineChip(loading = false) {
   const label = embedder.device === "webgpu" ? "webgpu" : `wasm ×${embedder.workerCount}`;
   setChip(els.engineDot, els.engineValue, label, "ok");
 }
-function updateKeyChip() {
-  const has = !!els.apiKey.value.trim();
-  setChip(els.keyDot, els.keyValue, has ? (els.remember.checked ? "saved" : "session") : "missing", has ? "ok" : "warn");
-}
-
-// ---------- API key (kept only in the browser) ----------
-const savedKey = localStorage.getItem(KEY_STORAGE);
-if (savedKey) {
-  els.apiKey.value = savedKey;
-  els.remember.checked = true;
-}
-function persistKey() {
-  const key = els.apiKey.value.trim();
-  if (els.remember.checked && key) localStorage.setItem(KEY_STORAGE, key);
-  else localStorage.removeItem(KEY_STORAGE);
-  updateKeyChip();
-}
-els.apiKey.addEventListener("change", persistKey);
-els.apiKey.addEventListener("input", updateKeyChip);
-els.remember.addEventListener("change", persistKey);
-
 // ---------- Knowledge base ----------
 function setStatus(text, kind = "info") {
   els.status.textContent = text;
@@ -386,8 +364,6 @@ els.form.addEventListener("submit", async (e) => {
 
   els.warning.hidden = true;
   if (!index.length) return showWarning("Please upload documents to build the brain.");
-  const apiKey = els.apiKey.value.trim();
-  if (!apiKey) return showWarning("Please enter your Groq API key in the sidebar.");
 
   els.ask.disabled = true;
   els.cancel.hidden = false;
@@ -415,7 +391,6 @@ els.form.addEventListener("submit", async (e) => {
     let frame = 0;
     let tFirst = 0;
     const answer = await askGroq({
-      apiKey,
       prompt: buildPrompt(question, hits.map((h) => h.chunk)),
       signal: pending.signal,
       onToken: (text) => {
@@ -464,7 +439,6 @@ els.form.addEventListener("submit", async (e) => {
 els.cancel.addEventListener("click", () => pending?.abort());
 
 // ---------- Startup: restore the saved knowledge base ----------
-updateKeyChip();
 updateEngineChip();
 try {
   store = await openStore();

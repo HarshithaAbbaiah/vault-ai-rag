@@ -1,0 +1,14 @@
+# Cloudflare Worker that holds the Groq API key for VaultAI. See worker/README.md.
+name = "vaultai-groq"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Sites allowed to call the proxy (comma-separated, exact origins).
+ALLOWED_ORIGINS = "https://harshithaabbaiah.github.io,http://localhost:5173,http://localhost:8000"
+
+# Per-visitor (per-IP) limit: 10 questions per minute.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
