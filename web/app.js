@@ -158,14 +158,20 @@ async function sha256Hex(buffer) {
 async function readPdf(file) {
   const data = await file.arrayBuffer();
   const id = await sha256Hex(data); // same file content => same document, even if renamed
-  const pdf = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
-  const pages = [];
-  for (let n = 1; n <= pdf.numPages; n++) {
-    const content = await (await pdf.getPage(n)).getTextContent();
-    pages.push({ text: joinTextItems(content.items), source: file.name, page: n });
+  // Release the document through its loading task (pdf.js 6 removed PDFDocumentProxy.destroy),
+  // and do it even when a page fails to parse, so the pdf.js worker doesn't keep the file.
+  const task = pdfjsLib.getDocument({ data, isEvalSupported: false });
+  try {
+    const pdf = await task.promise;
+    const pages = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const content = await (await pdf.getPage(n)).getTextContent();
+      pages.push({ text: joinTextItems(content.items), source: file.name, page: n });
+    }
+    return { id, pages: stripRepeatedLines(pages) };
+  } finally {
+    await task.destroy();
   }
-  await pdf.destroy();
-  return { id, pages: stripRepeatedLines(pages) };
 }
 
 els.files.addEventListener("change", updateSelectedFiles);
