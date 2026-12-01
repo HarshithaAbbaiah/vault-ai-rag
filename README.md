@@ -52,7 +52,25 @@ VaultAI uses a **hybrid local-cloud strategy**. The whole pipeline runs **inside
 
 ## 🏗️ System Architecture
 
-<img width="2279" height="1536" alt="System architecture" src="https://github.com/user-attachments/assets/947312be-20f9-44b4-8d0b-670c29ae4890" />
+Everything inside the browser box runs on the visitor's device. Only the question and the few retrieved passages leave it.
+
+```mermaid
+flowchart LR
+    subgraph Browser["Visitor's browser (GitHub Pages)"]
+        PDF["PDF upload"] --> Parse["pdf.js<br/>text + header stripping"]
+        Parse --> Chunk["Chunking<br/>1000 chars, 200 overlap"]
+        Chunk --> Embed["all-MiniLM-L6-v2<br/>WebGPU / WASM workers"]
+        Embed --> Store[("IndexedDB<br/>knowledge base")]
+        Q["Question"] --> Search["Hybrid search<br/>vectors + BM25, RRF, MMR"]
+        Store --> Search
+        Search --> Prompt["Grounded prompt<br/>top 4 passages"]
+        Answer["Answer with<br/>linked citations"]
+    end
+    Prompt -- "question + passages" --> Worker["Cloudflare Worker<br/>holds Groq key, rate limit"]
+    Worker --> Groq["Groq API<br/>gpt-oss-120b"]
+    Groq -- "streamed answer" --> Worker
+    Worker -- "streamed answer" --> Answer
+```
 
 ## 💻 Running Locally
 
