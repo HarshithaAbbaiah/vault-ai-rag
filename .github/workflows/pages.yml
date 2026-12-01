@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # onnxruntime-node (a Node-only dependency of @huggingface/transformers) otherwise downloads
+  # CUDA GPU binaries during install on Linux x64. The app runs in the browser and never uses them.
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
