@@ -62,6 +62,8 @@ npm install
 npm run dev      # downloads + verifies the model once, then serves at http://localhost:5173
 npm test         # unit tests
 npm run build    # production build in dist/ (what GitHub Pages serves)
+npx playwright install chromium   # once, for the end-to-end tests
+npm run test:e2e # end-to-end tests in Chromium against dist/ (run `npm run build` first)
 ```
 
 Open http://localhost:8000, paste your Groq API key (free at [console.groq.com/keys](https://console.groq.com/keys)) in the sidebar, upload PDFs, click **Ingest Knowledge**, and ask away. The first ingest downloads the ~25 MB embedding model, which the browser then caches.
@@ -69,7 +71,7 @@ Open http://localhost:8000, paste your Groq API key (free at [console.groq.com/k
 ## Deploying to GitHub Pages
 
 1. In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions** (one-time).
-2. Push to `main`. The workflow in `.github/workflows/pages.yml` runs the tests, builds with Vite and publishes `dist/`.
+2. Push to `main`. The workflow in `.github/workflows/pages.yml` runs the unit tests, builds with Vite, runs the end-to-end tests against the build and publishes `dist/`. Pull requests run the same checks without deploying.
 
 All code, the embedding model (pinned revision, SHA-256 verified) and the WebAssembly runtime are served from the site itself, and a Content-Security-Policy only allows network calls to `api.groq.com`.
 
@@ -82,7 +84,7 @@ web/
   app.js       PDF reading, embeddings, Groq calls
   rag.js       Chunking, similarity search, prompt (pure functions, unit tested)
 tests/         Node unit tests for rag.js
-app.py         Original Streamlit version (legacy, not deployed)
+tests/e2e/     Playwright end-to-end tests
 ```
 
 
