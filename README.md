@@ -6,75 +6,90 @@
 ![Hosting](https://img.shields.io/badge/Hosting-Free-success)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> **A privacy-first Retrieval-Augmented Generation (RAG) engine for secure, local-first document analysis.**
+> **Ask questions about your PDFs and get answers with sources, while the documents stay in your browser.**
 
 **Live app:** https://harshithaabbaiah.github.io/vault-ai-rag/
 
 ![VaultAI answering a question from an uploaded policy PDF, with the cited passage highlighted](docs/screenshot.png)
 
-## 🌟 Project Overview
+## ✨ Features
 
-### The Problem
-Enterprises sit on mountains of valuable internal data (contracts, policies, technical manuals) but are blocked from using modern Generative AI tools like ChatGPT due to severe **data privacy risks**. Uploading sensitive corporate IP to public cloud models violates compliance standards (GDPR, HIPAA, SOC2), leaving employees to manually search through thousands of PDF pages.
+- **Private by design:** PDFs are read, indexed and stored in your browser. They are never uploaded.
+- **Answers with sources:** every answer cites the file and page it came from, and says so when the documents don't contain the answer.
+- **No sign-up, no API key:** open the page, drop in PDFs, ask.
+- **Remembers your documents:** the knowledge base stays in your browser between visits until you delete it.
+- **Free to run:** a static site on GitHub Pages; no server to maintain.
 
-### The Objective
-Engineer a **secure, deployable RAG pipeline** that lets users "chat" with their internal documents under strict privacy constraints:
-1. **Zero Training:** Data must not be used to train external models.
-2. **Local Storage:** The document corpus must never leave the secure hosting environment.
-3. **Verifiability:** AI answers must cite specific sources to prevent hallucinations.
+## 🧭 How It Works
 
-### The Technical Solution
-VaultAI uses a **hybrid local-cloud strategy**. The whole pipeline runs **inside the user's browser** and is served as a static site from GitHub Pages, so there is no application server to run or pay for:
+1. **Read.** Your PDFs are turned into text in the browser and split into short passages.
+2. **Index.** A small AI model, running in your browser, turns each passage into a vector (a list of numbers that captures its meaning) and saves it on your device.
+3. **Ask.** Your question is matched against the passages by meaning and by keywords. The 4 best passages and the question are sent to the language model, which writes an answer that cites them.
 
-* **Ingestion:** `pdf.js` extracts text from multi-page PDFs, strips repeated headers and footers, and chunks it (1000 characters, 200 overlap) with a recursive character splitter.
-* **Local vectorization:** `all-MiniLM-L6-v2` embeddings run **in the browser** through `transformers.js` (WebGPU, or WebAssembly in a pool of Web Workers). Document text never touches an external API.
-* **Persistent knowledge base:** documents and their embeddings are stored in IndexedDB, in the visitor's own browser.
-* **Hybrid retrieval:** dense vector similarity and BM25 keyword search, fused with Reciprocal Rank Fusion and diversified with Maximal Marginal Relevance (top 4 passages).
-* **Inference:** **Groq's LPU** API running **OpenAI gpt-oss-120b** (open-weight), streamed token by token. It replaced Llama 3.3 70B when Groq retired that model in August 2026.
-    * *Only the retrieved passages* are sent to the model, never the full document.
-    * *No key needed:* questions go through a small free Cloudflare Worker ([`worker/`](worker/README.md)) that holds the Groq key as a secret, with an origin allowlist and a per-visitor rate limit. The key is never in the browser or the repository.
-
-### The Outcome
-* **Performance:** answers in about a second, with retrieval in milliseconds.
-* **Accuracy:** a grounded prompt that answers only from the documents (and says so when the answer isn't there), with numbered citations linked to the source file and page.
-* **Security:** every asset is self-hosted, and a Content-Security-Policy allows network calls only to the VaultAI proxy. Answers are rendered as sanitised Markdown.
-* **Zero-cost deployment:** static hosting on GitHub Pages, with tests and deployment automated by GitHub Actions.
-
-### Free Stack
-| Layer | Tool | Cost |
-|---|---|---|
-| Hosting | GitHub Pages | Free |
-| CI/CD | GitHub Actions | Free |
-| PDF parsing | pdf.js | Free, open source |
-| Embeddings | transformers.js + all-MiniLM-L6-v2 | Free, runs in browser |
-| LLM | Groq API (gpt-oss-120b) | Free tier |
-| Key proxy | Cloudflare Workers | Free tier |
-
-## 🏗️ System Architecture
-
-Everything inside the browser box runs on the visitor's device. Only the question and the few retrieved passages leave it.
+Only step 3 uses the internet: **the question and those few passages** go to the model. The full documents never leave your device.
 
 ```mermaid
 flowchart LR
-    subgraph Browser["Visitor's browser (GitHub Pages)"]
-        PDF["PDF upload"] --> Parse["pdf.js<br/>text + header stripping"]
-        Parse --> Chunk["Chunking<br/>1000 chars, 200 overlap"]
-        Chunk --> Embed["all-MiniLM-L6-v2<br/>WebGPU / WASM workers"]
-        Embed --> Store[("IndexedDB<br/>knowledge base")]
-        Q["Question"] --> Search["Hybrid search<br/>vectors + BM25, RRF, MMR"]
+    subgraph Browser["Your browser"]
+        PDF["PDF upload"] --> Parse["Extract text<br/>pdf.js"]
+        Parse --> Chunk["Split into passages"]
+        Chunk --> Embed["Embed passages<br/>all-MiniLM-L6-v2"]
+        Embed --> Store[("Saved on device<br/>IndexedDB")]
+        Q["Question"] --> Search["Find best passages<br/>meaning + keywords"]
         Store --> Search
-        Search --> Prompt["Grounded prompt<br/>top 4 passages"]
         Answer["Answer with<br/>linked citations"]
     end
-    Prompt -- "question + passages" --> Worker["Cloudflare Worker<br/>holds Groq key, rate limit"]
-    Worker --> Groq["Groq API<br/>gpt-oss-120b"]
+    Search -- "question + 4 passages" --> Worker["VaultAI proxy<br/>Cloudflare Worker"]
+    Worker --> Groq["Language model<br/>Groq · gpt-oss-120b"]
     Groq -- "streamed answer" --> Worker
     Worker -- "streamed answer" --> Answer
 ```
 
+## 🌟 Project Overview
+
+### The Problem
+Enterprises sit on mountains of valuable internal data (contracts, policies, technical manuals) but are blocked from using modern Generative AI tools like ChatGPT because of **data privacy risks**. Uploading sensitive corporate IP to public cloud models can violate compliance standards (GDPR, HIPAA, SOC 2), leaving employees to search thousands of PDF pages by hand.
+
+### The Objective
+Build a **secure, deployable RAG (Retrieval-Augmented Generation) pipeline** that lets users "chat" with their internal documents under strict privacy constraints:
+1. **Zero Training:** data must not be used to train external models.
+2. **Local Storage:** the document collection and its index stay on the user's device. Only the passages needed to answer a question are sent to the model, never whole documents.
+3. **Verifiability:** answers cite their sources so they can be checked, which guards against made-up answers.
+
+### The Technical Solution
+The whole pipeline runs **inside the browser**, served as a static site, so there is no application server.
+
+- **Ingestion:** `pdf.js` extracts the text, removes repeated page headers and footers, and splits it into passages of 1,000 characters with a 200-character overlap.
+- **Embeddings:** `all-MiniLM-L6-v2` runs in the browser via `transformers.js`, on the GPU (WebGPU) where available, otherwise on the CPU (WebAssembly) across several background workers so the page never freezes.
+- **Storage:** documents and embeddings are kept in IndexedDB, the browser's built-in database.
+- **Retrieval:** hybrid search combines meaning-based matching (vector similarity) with keyword matching (BM25). The two rankings are merged with Reciprocal Rank Fusion, then Maximal Marginal Relevance picks 4 passages that are relevant but not repetitive.
+- **Answering:** Groq runs **OpenAI gpt-oss-120b**, an open-weight model, and streams the answer back word by word. (It replaced Llama 3.3 70B, which Groq retired in August 2026.)
+- **Key protection:** requests go through a small Cloudflare Worker ([`worker/`](worker/README.md)) that holds the Groq API key as a secret. It only accepts requests from this site and limits each visitor to 10 questions a minute. The key is never in the browser or this repository.
+
+### The Outcome
+- **Speed:** retrieval takes milliseconds, and answers usually start appearing within a couple of seconds.
+- **Accuracy:** the prompt allows answers only from the documents, with numbered citations linked to the source file and page.
+- **Security:** all code, fonts and the embedding model are served from the site itself (the model is pinned and checked by SHA-256). A Content-Security-Policy blocks network calls to anywhere except the VaultAI proxy, and answers are displayed as sanitised Markdown.
+- **Zero cost:** free hosting, with tests and deployment automated by GitHub Actions.
+
+## 🧰 Tech Stack
+
+| Layer | Tool | Cost |
+|---|---|---|
+| Hosting | GitHub Pages | Free (public repository) |
+| CI/CD | GitHub Actions | Free (public repository) |
+| Build | Vite | Free, open source |
+| PDF parsing | pdf.js | Free, open source |
+| Embeddings | transformers.js + all-MiniLM-L6-v2 | Free, runs in the browser |
+| Storage | IndexedDB | Built into the browser |
+| Answer rendering | marked + DOMPurify | Free, open source |
+| Language model | Groq API (gpt-oss-120b) | Free tier, with daily and per-minute limits |
+| Key proxy | Cloudflare Workers | Free tier (100,000 requests a day) |
+| Testing | Node test runner + Playwright | Free, open source |
+
 ## 💻 Running Locally
 
-Prerequisites: [Node.js 22+](https://nodejs.org).
+You need [Node.js 22 or newer](https://nodejs.org).
 
 ```bash
 git clone https://github.com/HarshithaAbbaiah/vault-ai-rag.git
@@ -83,46 +98,46 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, upload PDFs, click **Ingest Knowledge**, and ask away. The first run downloads and verifies the ~25 MB embedding model; the browser then caches it. Questions go to the deployed proxy set in [`web/config.js`](web/config.js), which accepts `localhost:5173` and `localhost:8000`.
+Open http://localhost:5173, upload PDFs, click **Ingest Knowledge**, and ask a question. The first run downloads the ~25 MB embedding model once; after that it's cached. Local runs use the same deployed proxy (set in [`web/config.js`](web/config.js)), so no key is needed here either.
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Development server with hot reload (http://localhost:5173) |
-| `npm run build` | Production build in `dist/`, which is what GitHub Pages serves |
-| `npm run preview` | Serve `dist/` at http://localhost:8000 |
-| `npm test` | Unit tests (Node's built-in test runner) |
-| `npm run test:e2e` | End-to-end tests in Chromium against `dist/` (run `npx playwright install chromium` once) |
-| `npm run check` | Everything CI runs: unit tests, build, end-to-end tests |
+| `npm run dev` | Start the development server with live reload |
+| `npm run build` | Build the production site into `dist/` |
+| `npm run preview` | Serve the production build at http://localhost:8000 |
+| `npm test` | Run the unit tests |
+| `npm run test:e2e` | Run the browser tests against `dist/` (first run `npx playwright install chromium`) |
+| `npm run check` | Run everything CI runs: unit tests, build, browser tests |
 
 ## 🚀 Deployment
 
-1. In the repository, go to **Settings → Pages** and set **Source** to **GitHub Actions** (one time).
-2. Deploy the Groq proxy and put its URL in `web/config.js` (one time, see [worker/README.md](worker/README.md)).
-3. Push to `main`. The [workflow](.github/workflows/pages.yml) runs the unit tests, builds with Vite, runs the end-to-end tests against the build and publishes `dist/`. Pull requests run the same checks without deploying.
+Pushing to `main` deploys the site automatically. The [workflow](.github/workflows/pages.yml) runs the unit tests, builds the site, runs the browser tests and only then publishes it. Pull requests run the same checks without deploying.
 
-The embedding model (pinned revision, SHA-256 verified) and the WebAssembly runtime are served from the site itself.
+First-time setup for a fork:
+1. In **Settings → Pages**, set **Source** to **GitHub Actions**.
+2. Deploy your own Groq proxy and put its URL in `web/config.js`. See [worker/README.md](worker/README.md).
 
 ## 📁 Project Structure
 
 ```
-web/                 The app (static site, built with Vite)
-  index.html         UI
-  style.css          Styles
-  app.js             UI wiring: ingest, ask, render
-  pdftext.js         PDF text clean-up (header/footer stripping)
-  rag.js             Chunking, prompt, citations
-  retrieval.js       Hybrid search: BM25, Reciprocal Rank Fusion, MMR
-  embedder.js        Web Worker pool for embeddings
-  embed.worker.js    Runs the embedding model off the main thread
-  store.js           IndexedDB knowledge base
-  groq.js            Client for the Groq proxy (streaming, retries, cancel)
-  render.js          Safe Markdown rendering with linked citations
-  config.js          The proxy URL
+web/                 The app (a static site built with Vite)
+  index.html           Page layout
+  style.css            Styles
+  app.js               Ties it together: upload, ask, display
+  pdftext.js           PDF text clean-up (header and footer removal)
+  rag.js               Splitting into passages, the prompt, citations
+  retrieval.js         Hybrid search
+  embedder.js          Pool of background workers for embeddings
+  embed.worker.js      Runs the embedding model off the main thread
+  store.js             Saves the knowledge base in IndexedDB
+  groq.js              Talks to the proxy: streaming, retries, cancel
+  render.js            Safe Markdown display with clickable citations
+  config.js            The proxy URL
 worker/              Cloudflare Worker that holds the Groq key
-scripts/             Build-time asset download and verification
+scripts/             Downloads and verifies the model at build time
 tests/               Unit tests
-tests/e2e/           Playwright end-to-end tests
-docs/                README images
+tests/e2e/           Browser tests (Playwright)
+docs/                Images used in this README
 ```
 
 ## 📄 License
