@@ -103,6 +103,20 @@ test("stripRepeatedLines removes running headers/footers and page numbers", () =
   }
 });
 
+test("stripRepeatedLines removes longer footers whose page number changes", () => {
+  // e.g. "IT-SEC-004 · Page 2 of 4": six tokens, with a document ID as well as the page number.
+  const bodies = ["Passwords need at least 14 characters.", "Screens lock after five minutes.", "Restricted data stays in SecureVault.", "Report incidents within thirty minutes."];
+  const pages = bodies.map((body, i) => ({
+    page: i + 1,
+    text: `HELIX SYSTEMS PVT LTD | INTERNAL\n${body}\nFurther detail for this section.\nIT-SEC-004 · Page ${i + 1} of 4`,
+  }));
+  for (const p of stripRepeatedLines(pages)) {
+    assert.ok(!p.text.includes("IT-SEC-004"), p.text);
+    assert.ok(!p.text.includes("HELIX SYSTEMS"), p.text);
+    assert.ok(p.text.includes(bodies[p.page - 1]), p.text);
+  }
+});
+
 test("stripRepeatedLines leaves short documents and body lines alone", () => {
   const two = [{ page: 1, text: "Header\nA" }, { page: 2, text: "Header\nB" }];
   assert.deepEqual(stripRepeatedLines(two), two);

@@ -30,10 +30,14 @@ export function joinTextItems(items) {
 const EDGE_LINES = 2;
 const MIN_PAGES = 3;
 
+// A line ending in a page number: "… Page 3", "… Page 3 of 10", "… 3/10".
+const PAGE_NUMBER = /(?:\bpage\s*\d+(?:\s*(?:of|\/)\s*\d+)?|\b\d+\s*\/\s*\d+)\s*$/i;
+
 function normalizeLine(line) {
   const s = line.trim().toLowerCase().replace(/\s+/g, " ");
-  // Short lines are usually page furniture ("Page 3 of 10"): ignore the numbers in them.
-  return s.split(" ").length <= 5 ? s.replace(/\d+/g, "#") : s;
+  // Page furniture (short lines, or lines with a page number such as "IT-SEC-004 · Page 2 of 4")
+  // differs between pages only by its numbers: ignore them so it is recognised as repeated.
+  return s.split(" ").length <= 5 || PAGE_NUMBER.test(s) ? s.replace(/\d+/g, "#") : s;
 }
 
 /**
