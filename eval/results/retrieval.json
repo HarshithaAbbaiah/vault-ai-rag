@@ -1,0 +1,307 @@
+{
+  "summary": {
+    "date": "2026-12-02",
+    "model": "openai/gpt-oss-120b (via proxy)",
+    "passages": 10,
+    "questions": 48,
+    "retrieval": {
+      "hitAt4": 0.9761904761904762,
+      "mrr": 0.875,
+      "followUpHitWithHistory": 0.8888888888888888,
+      "followUpHitWithoutHistory": 0.8888888888888888
+    }
+  },
+  "results": [
+    {
+      "id": "N01",
+      "type": "fact",
+      "question": "What are Northstar's core collaboration hours?",
+      "rank": 1
+    },
+    {
+      "id": "N02",
+      "type": "fact",
+      "question": "By what time must Northstar employees record attendance in WorkHub?",
+      "rank": 1
+    },
+    {
+      "id": "N03",
+      "type": "fact",
+      "question": "How many days of paid annual leave do full-time Northstar employees get?",
+      "rank": 1
+    },
+    {
+      "id": "N04",
+      "type": "multi-condition",
+      "question": "How much unused annual leave can a Northstar employee carry forward, and by when must it be used?",
+      "rank": 1
+    },
+    {
+      "id": "N05",
+      "type": "multi-condition",
+      "question": "Who must approve a Northstar leave request for 6 consecutive working days?",
+      "rank": 2
+    },
+    {
+      "id": "N06",
+      "type": "inference",
+      "question": "Can a new Northstar employee work remotely during their first two weeks?",
+      "rank": 3
+    },
+    {
+      "id": "N07",
+      "type": "fact",
+      "question": "How many days of sick leave do Northstar employees get per year?",
+      "rank": 2
+    },
+    {
+      "id": "N08",
+      "type": "multi-condition",
+      "question": "At Northstar, when might sick leave require a medical certificate?",
+      "rank": 1
+    },
+    {
+      "id": "N09",
+      "type": "fact",
+      "question": "What is the meal reimbursement cap per day at Northstar?",
+      "rank": 4
+    },
+    {
+      "id": "N10",
+      "type": "fact",
+      "question": "Within how many days must Northstar business travel expenses be submitted?",
+      "rank": 3
+    },
+    {
+      "id": "N11",
+      "type": "unanswerable",
+      "question": "What approval is required for purchases above ₹1 lakh at Northstar?"
+    },
+    {
+      "id": "N12",
+      "type": "unanswerable",
+      "question": "What is Northstar's notice period for resignation?"
+    },
+    {
+      "id": "I01",
+      "type": "fact",
+      "question": "What is the minimum password length at Helix?",
+      "rank": 1
+    },
+    {
+      "id": "I02",
+      "type": "fact",
+      "question": "Which password manager is approved at Helix?",
+      "rank": 1
+    },
+    {
+      "id": "I03",
+      "type": "multi-condition",
+      "question": "Which Helix systems require multi-factor authentication?",
+      "rank": 1
+    },
+    {
+      "id": "I04",
+      "type": "multi-condition",
+      "question": "My Helix laptop was stolen. What should I do?",
+      "rank": 1
+    },
+    {
+      "id": "I05",
+      "type": "fact",
+      "question": "After how many minutes of inactivity must Helix laptop screens lock?",
+      "rank": 1
+    },
+    {
+      "id": "I06",
+      "type": "fact",
+      "question": "Where may Restricted data be stored at Helix?",
+      "rank": 1
+    },
+    {
+      "id": "I07",
+      "type": "inference",
+      "question": "Can I keep customer payment card data on my Helix laptop if the laptop is encrypted?",
+      "rank": 1
+    },
+    {
+      "id": "I08",
+      "type": "multi-condition",
+      "question": "How do I get software that isn't in the Helix Company Portal, and how long does the approval last?",
+      "rank": 1
+    },
+    {
+      "id": "I09",
+      "type": "fact",
+      "question": "How long can a link for sharing Confidential data externally stay valid?",
+      "rank": 1
+    },
+    {
+      "id": "I10",
+      "type": "fact",
+      "question": "How quickly must a suspected security incident be reported at Helix?",
+      "rank": 1
+    },
+    {
+      "id": "I11",
+      "type": "multi-condition",
+      "question": "When are a leaving employee's Helix accounts disabled?",
+      "rank": 1
+    },
+    {
+      "id": "I12",
+      "type": "unanswerable",
+      "question": "What is Helix's policy on posting about the company on social media?"
+    },
+    {
+      "id": "I13",
+      "type": "unanswerable",
+      "question": "How many days of paid annual leave do Helix employees get?"
+    },
+    {
+      "id": "T01",
+      "type": "fact",
+      "question": "How far in advance must a Helix international trip be booked?",
+      "rank": 1
+    },
+    {
+      "id": "T02",
+      "type": "fact",
+      "question": "When is business class allowed under the Helix travel policy?",
+      "rank": 1
+    },
+    {
+      "id": "T03",
+      "type": "inference",
+      "question": "My Helix flight is 7 hours long. Which class can I book without special approval?",
+      "rank": 1
+    },
+    {
+      "id": "T04",
+      "type": "fact",
+      "question": "What is the Helix hotel limit per night in Mumbai?",
+      "rank": 1
+    },
+    {
+      "id": "T05",
+      "type": "inference",
+      "question": "What is the Helix hotel limit per night in Pune?",
+      "rank": 1
+    },
+    {
+      "id": "T06",
+      "type": "fact",
+      "question": "What is the Helix daily allowance for international travel?",
+      "rank": 1
+    },
+    {
+      "id": "T07",
+      "type": "fact",
+      "question": "How much does Helix reimburse per kilometre for using my own car?",
+      "rank": 1
+    },
+    {
+      "id": "T08",
+      "type": "multi-condition",
+      "question": "How large a travel advance can I get at Helix, and when must it be settled?",
+      "rank": 1
+    },
+    {
+      "id": "T09",
+      "type": "multi-condition",
+      "question": "Who must approve a Helix expense claim of INR 75,000?",
+      "rank": 1
+    },
+    {
+      "id": "T10",
+      "type": "fact",
+      "question": "Within how many days after a trip must Helix expense claims be submitted?",
+      "rank": 1
+    },
+    {
+      "id": "T11",
+      "type": "inference",
+      "question": "Will Helix reimburse laundry on a 3-night trip?",
+      "rank": 1
+    },
+    {
+      "id": "T12",
+      "type": "inference",
+      "question": "If a client provides all my meals on a Helix trip day, do I still get the daily allowance for that day?",
+      "rank": 1
+    },
+    {
+      "id": "T13",
+      "type": "unanswerable",
+      "question": "Does Helix reimburse visa application fees?"
+    },
+    {
+      "id": "T14",
+      "type": "unanswerable",
+      "question": "Who is the CEO of Helix Systems?"
+    },
+    {
+      "id": "F01",
+      "type": "follow-up",
+      "question": "And how many sick days?",
+      "rank": 2,
+      "rankWithoutHistory": 1
+    },
+    {
+      "id": "F02",
+      "type": "follow-up",
+      "question": "And for international trips?",
+      "rank": 1,
+      "rankWithoutHistory": 1
+    },
+    {
+      "id": "F03",
+      "type": "follow-up",
+      "question": "Which password manager am I supposed to use?",
+      "rank": 1,
+      "rankWithoutHistory": 1
+    },
+    {
+      "id": "F04",
+      "type": "follow-up",
+      "question": "What about a 4-hour flight?",
+      "rank": 1,
+      "rankWithoutHistory": 1
+    },
+    {
+      "id": "F05",
+      "type": "follow-up",
+      "question": "What if it's an emergency?",
+      "rank": 3,
+      "rankWithoutHistory": 1
+    },
+    {
+      "id": "F06",
+      "type": "follow-up",
+      "question": "Is it still paid if a client provides all my meals?",
+      "rank": 1,
+      "rankWithoutHistory": 1
+    },
+    {
+      "id": "F07",
+      "type": "follow-up",
+      "question": "And for international travel?",
+      "rank": 1,
+      "rankWithoutHistory": 1
+    },
+    {
+      "id": "F08",
+      "type": "follow-up",
+      "question": "And at Helix?",
+      "rank": 0,
+      "rankWithoutHistory": 0
+    },
+    {
+      "id": "F09",
+      "type": "follow-up",
+      "question": "And in other Indian cities?",
+      "rank": 1,
+      "rankWithoutHistory": 1
+    }
+  ]
+}

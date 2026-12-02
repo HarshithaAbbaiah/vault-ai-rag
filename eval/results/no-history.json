@@ -1,0 +1,152 @@
+{
+  "summary": {
+    "date": "2026-12-02",
+    "model": "openai/gpt-oss-120b (via proxy)",
+    "passages": 10,
+    "questions": 9,
+    "retrieval": {
+      "hitAt4": 0.8888888888888888,
+      "mrr": 0.8888888888888888,
+      "followUpHitWithHistory": 0,
+      "followUpHitWithoutHistory": 0
+    },
+    "answers": {
+      "accuracy": 0.7777777777777778,
+      "answerableAccuracy": 0.7777777777777778,
+      "correctRefusals": 0,
+      "falseRefusals": 1,
+      "madeUpAnswers": 0,
+      "citationAccuracy": 1,
+      "byType": {
+        "fact": {
+          "correct": 0,
+          "total": 0
+        },
+        "multi-condition": {
+          "correct": 0,
+          "total": 0
+        },
+        "inference": {
+          "correct": 0,
+          "total": 0
+        },
+        "follow-up": {
+          "correct": 7,
+          "total": 9
+        },
+        "unanswerable": {
+          "correct": 0,
+          "total": 0
+        }
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "F01",
+      "type": "follow-up",
+      "question": "And how many sick days?",
+      "rank": 1,
+      "answer": "Employees are entitled to **8 sick days per calendar year**. [1]",
+      "correct": true,
+      "refused": false,
+      "madeUp": false,
+      "falseRefusal": false,
+      "citedEvidence": true
+    },
+    {
+      "id": "F02",
+      "type": "follow-up",
+      "question": "And for international trips?",
+      "rank": 1,
+      "answer": "**International travel requirements and limits**\n\n| Topic | Policy for International Trips |\n|-------|--------------------------------|\n| **Booking lead time** | Must be booked **at least 21 days before departure**. Bookings later than this need written approval from the employee’s department head. 【1】 |\n| **Flight class** | Premium‑economy is allowed for flights **6 hours or longer**; business class is allowed **only with prior approval from the CFO**, regardless of flight length. Economy is the default for shorter flights. 【1】 |\n| **Hotel accommodation limit** | The hotel limit is **USD 180 per night**. Any stay above this amount requires department‑head approval before booking. 【1】 |\n| **Daily allowance** | Employees receive a **daily allowance of USD 60 per day** for meals and incidentals. The allowance is not paid for any day on which all meals are provided by a client or event organiser. 【3】 |\n| **Expense claim submission** | Claims must be submitted in ExpensePro **within 30 days after the trip ends** (receipts required for items > INR 300). Claims submitted after 60 days will not be reimbursed. 【2】 |\n| **Advance settlement** | If a travel advance is taken (up to 70 % of estimated cost), it must be settled by submitting an expense claim **within 10 days after returning**; otherwise the advance is deducted from the next salary. 【3】 |\n\nThese are all the conditions, exceptions, and approval requirements that apply specifically to international trips according to the internal documents.",
+      "correct": true,
+      "refused": false,
+      "madeUp": false,
+      "falseRefusal": false,
+      "citedEvidence": true
+    },
+    {
+      "id": "F03",
+      "type": "follow-up",
+      "question": "Which password manager am I supposed to use?",
+      "rank": 1,
+      "answer": "The only approved password manager is **Bitwarden**, provided through the company licence. [1]",
+      "correct": true,
+      "refused": false,
+      "madeUp": false,
+      "falseRefusal": false,
+      "citedEvidence": true
+    },
+    {
+      "id": "F04",
+      "type": "follow-up",
+      "question": "What about a 4-hour flight?",
+      "rank": 1,
+      "answer": "For a flight that lasts 4 hours (i.e., shorter than 6 hours), the policy requires booking **economy class**.  \n\n**Source:** Travel and Expense Policy – Flights section specifies that “Economy class must be booked for flights shorter than 6 hours”【1】.",
+      "correct": true,
+      "refused": false,
+      "madeUp": false,
+      "falseRefusal": false,
+      "citedEvidence": true
+    },
+    {
+      "id": "F05",
+      "type": "follow-up",
+      "question": "What if it's an emergency?",
+      "rank": 1,
+      "answer": "In an emergency, you should:\n\n1. Notify your manager as soon as practical.  \n2. After you return, submit the leave request in WorkHub within 2 working days.  \n\nThese steps are required for emergency leave [1].",
+      "correct": true,
+      "refused": false,
+      "madeUp": false,
+      "falseRefusal": false,
+      "citedEvidence": true
+    },
+    {
+      "id": "F06",
+      "type": "follow-up",
+      "question": "Is it still paid if a client provides all my meals?",
+      "rank": 1,
+      "answer": "No. The daily allowance is **not paid for any day on which all meals are provided by a client or event organiser**【1†L4-L5】.",
+      "correct": true,
+      "refused": false,
+      "madeUp": false,
+      "falseRefusal": false,
+      "citedEvidence": true
+    },
+    {
+      "id": "F07",
+      "type": "follow-up",
+      "question": "And for international travel?",
+      "rank": 1,
+      "answer": "**International travel – what the policy says**\n\n| Topic | Policy detail for international travel |\n|-------|------------------------------------------|\n| **Daily allowance** | Employees receive a daily allowance of **USD 60 per day** for meals and incidentals. The allowance is not paid for any day on which all meals are provided by a client or event organiser. 【1】 |\n| **Hotel accommodation** | The hotel cost limit is **USD 180 per night**. Any stay that exceeds this amount must be approved by the employee’s department head **before** the booking is made. 【2】 |\n| **Flights** | • Economy class is the default.  <br>• **Premium economy** is permitted for flights that are **6 hours or longer**. <br>• **Business class** is allowed **only with prior approval from the Chief Financial Officer (CFO)**, regardless of flight length. 【2】 |\n| **Local transport** | Taxis and ride‑hailing services may be used. If the employee uses a personal car, reimbursement is **INR 12 per kilometre** (distance recorded in the claim). Parking and toll charges are reimbursed at actual cost with receipts. 【1】 |\n| **Travel advances** | Employees may request a travel advance of up to **70 % of the estimated trip cost** through TravelDesk. The advance must be settled by submitting an expense claim **within 10 days after returning**; any unsettled amount is deducted from the next salary. 【1】 |\n| **Expense claim submission** | Business‑travel expenses must be submitted **within 15 calendar days** after the trip ends. Meal reimbursement is capped at **INR 800 per person per day** (the higher USD 60 daily allowance applies for international trips). Original invoices or digital receipts are required for claims above **INR 500**. 【3】 |\n\nThese are all the conditions, limits, and approval requirements that the internal documents specify for international travel.",
+      "correct": false,
+      "refused": false,
+      "madeUp": false,
+      "falseRefusal": false
+    },
+    {
+      "id": "F08",
+      "type": "follow-up",
+      "question": "And at Helix?",
+      "rank": 0,
+      "answer": "I don't find that information in the internal documents.",
+      "correct": false,
+      "refused": true,
+      "madeUp": false,
+      "falseRefusal": true
+    },
+    {
+      "id": "F09",
+      "type": "follow-up",
+      "question": "And in other Indian cities?",
+      "rank": 1,
+      "answer": "In Indian cities that are not classified as metro cities (Delhi, Mumbai, Bengaluru, Chennai, Hyderabad, Kolkata), the hotel expense limit is **INR 4,000 per night**. Any stay above this amount requires approval from the department head before booking【1】.",
+      "correct": true,
+      "refused": false,
+      "madeUp": false,
+      "falseRefusal": false,
+      "citedEvidence": true
+    }
+  ]
+}

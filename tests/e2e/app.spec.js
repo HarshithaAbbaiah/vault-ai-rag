@@ -139,3 +139,39 @@ test("the layout fits a phone screen without horizontal scrolling", async ({ pag
   expect(overflow).toBeLessThanOrEqual(0);
   await expect(page.locator(".panel-kb")).toBeVisible();
 });
+
+test("follow-up questions use the conversation, and New conversation starts fresh", async ({ page, browser }, testInfo) => {
+  const watch = watchPage(page);
+  const groq = await mockGroq(page, (body) =>
+    body.prompt.includes("Question: And how many sick days?") ? "Employees get **8 days** of sick leave [1]." : "You get **27 days** of paid leave [1].");
+  const policy = await makePdf(browser, testInfo, "policy.pdf", policyHtml);
+  await page.goto("/");
+  await ingest(page, policy);
+
+  await ask(page, "How many leave days?");
+  await expect(page.locator("#thread-head")).toBeVisible();
+  await expect(page.locator("#thread li")).toHaveCount(0);
+  await expect(page.locator("#question")).toHaveValue("");
+  expect(groq.last().body.prompt).not.toContain("<conversation>");
+
+  // The follow-up carries the earlier turn, and the earlier turn moves into the thread.
+  await ask(page, "And how many sick days?");
+  const prompt = groq.last().body.prompt;
+  expect(prompt).toContain("<conversation>\nUser: How many leave days?\nAssistant: You get **27 days** of paid leave [1].\n</conversation>");
+  expect(prompt).toMatch(/Question: And how many sick days\?$/);
+  await expect(page.locator("#thread li")).toHaveCount(1);
+  await expect(page.locator("#thread .turn-q")).toHaveText("How many leave days?");
+  await expect(page.locator("#current-question")).toHaveText("And how many sick days?");
+  await expect(page.locator("#answer strong")).toHaveText("8 days");
+  await expect(page.locator("#thread a.cite")).toHaveCount(0); // only the current answer's citations are links
+
+  // New conversation clears the thread, and the next question has no history.
+  await page.click("#new-chat");
+  await expect(page.locator("#thread li")).toHaveCount(0);
+  await expect(page.locator("#thread-head")).toBeHidden();
+  await expect(page.locator("#answer-empty")).toBeVisible();
+  await ask(page, "How many leave days?");
+  expect(groq.last().body.prompt).not.toContain("<conversation>");
+
+  expect(watch.errors).toEqual([]);
+});

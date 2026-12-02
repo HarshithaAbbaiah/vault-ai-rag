@@ -288,6 +288,25 @@ a { color: var(--cyan); }
 .empty-title::after { content: "_"; animation: blink 1s steps(1) infinite; }
 .empty .muted { margin: 0; font-size: 13px; }
 
+/* Follow-up conversation: earlier turns above the current answer. */
+.thread-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font: 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.btn-small { padding: 4px 10px; font-size: 11px; }
+.thread { list-style: none; margin: 0; padding: 0; }
+.thread li { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px dashed var(--line-2); }
+.thread .answer { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.thread .answer strong { color: var(--text); }
+.turn-q { margin: 0 0 6px; font: 13px var(--mono); color: var(--cyan); overflow-wrap: anywhere; }
+.turn-q::before { content: "> "; }
+
 .answer { font-size: 15px; line-height: 1.7; }
 .answer > :first-child { margin-top: 0; }
 .answer > :last-child { margin-bottom: 0; }

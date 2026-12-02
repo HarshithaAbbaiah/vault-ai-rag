@@ -3,7 +3,7 @@ import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./style.css";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { chunkPages, buildPrompt, parseCitations, TOP_K } from "./rag.js";
+import { chunkPages, buildPrompt, parseCitations, retrievalQuery, TOP_K, MAX_HISTORY } from "./rag.js";
 import { BM25, tokenize, hybridSearch } from "./retrieval.js";
 import { joinTextItems, stripRepeatedLines } from "./pdftext.js";
 import { renderAnswer } from "./render.js";
@@ -41,6 +41,10 @@ const els = {
   answer: $("answer"),
   answerEmpty: $("answer-empty"),
   answerMeta: $("answer-meta"),
+  threadHead: $("thread-head"),
+  thread: $("thread"),
+  newChat: $("new-chat"),
+  currentQuestion: $("current-question"),
   sources: $("sources"),
   sourcesEmpty: $("sources-empty"),
   sourcesList: $("sources-list"),
@@ -253,6 +257,7 @@ els.clearAll.addEventListener("click", async () => {
   try {
     if (store) await store.clearAll();
     index = [];
+    resetConversation();
     await refreshKnowledgeBase();
     setStatus("All documents deleted.", "info");
   } finally {
@@ -269,10 +274,48 @@ function showWarning(text, isError = false) {
 
 function showAnswerArea(state) {
   // state: "empty" | "answer"
-  els.answerEmpty.hidden = state !== "empty";
+  els.answerEmpty.hidden = state !== "empty" || conversation.length > 0;
   els.answer.hidden = state !== "answer";
+  els.currentQuestion.hidden = state !== "answer";
   if (state === "empty") els.answerMeta.hidden = true;
 }
+
+// ---------- Follow-up questions ----------
+// Earlier turns of this conversation, oldest first: [{ question, answer }].
+let conversation = [];
+
+/** Show earlier turns above the current answer. Their citations aren't linked: the source cards show the latest answer's passages. */
+function renderThread() {
+  els.threadHead.hidden = conversation.length === 0;
+  els.thread.replaceChildren(
+    ...conversation.map(({ question, answer }) => {
+      const li = document.createElement("li");
+      const q = document.createElement("p");
+      q.className = "turn-q";
+      q.textContent = question;
+      const a = document.createElement("div");
+      a.className = "answer";
+      renderAnswer(a, answer, 0);
+      li.append(q, a);
+      return li;
+    }),
+  );
+}
+
+function resetConversation() {
+  conversation = [];
+  renderThread();
+  showAnswerArea("empty");
+  els.sources.hidden = true;
+  els.sourcesEmpty.hidden = false;
+}
+
+els.newChat.addEventListener("click", () => {
+  pending?.abort();
+  resetConversation();
+  els.warning.hidden = true;
+  els.question.focus();
+});
 
 /** Fill `el` with `text`, wrapping query keywords in <mark> (text nodes only; no HTML parsing). */
 function highlightInto(el, text, terms) {
@@ -376,6 +419,10 @@ els.form.addEventListener("submit", async (e) => {
   els.sources.hidden = true;
   els.sourcesEmpty.hidden = false;
   els.answerMeta.hidden = true;
+  // Earlier turns move into the thread; this question becomes the current one.
+  const history = conversation.slice(-MAX_HISTORY);
+  renderThread();
+  els.currentQuestion.textContent = question;
   showAnswerArea("answer");
   els.answer.textContent = "Retrieving";
   els.answer.className = "answer loading";
@@ -383,10 +430,12 @@ els.form.addEventListener("submit", async (e) => {
   const t0 = performance.now();
   try {
     if (!embedder.device) updateEngineChip(true);
-    const [queryVec] = await embedder.embed([question]);
+    // A follow-up ("And for international trips?") is searched together with the previous question.
+    const query = retrievalQuery(question, history);
+    const [queryVec] = await embedder.embed([query]);
     updateEngineChip();
     bm25 ??= new BM25(index.map((c) => tokenize(c.text)));
-    const hits = hybridSearch({ queryVec, queryText: question, chunks: index, bm25, k: TOP_K });
+    const hits = hybridSearch({ queryVec, queryText: query, chunks: index, bm25, k: TOP_K });
     const tRetrieved = performance.now();
     lastQueryTerms = [...new Set(tokenize(question))].filter((t) => t.length > 2 || /\d/.test(t));
     renderSources(hits);
@@ -397,7 +446,7 @@ els.form.addEventListener("submit", async (e) => {
     let frame = 0;
     let tFirst = 0;
     const answer = await askGroq({
-      prompt: buildPrompt(question, hits.map((h) => h.chunk)),
+      prompt: buildPrompt(question, hits.map((h) => h.chunk), history),
       signal: pending.signal,
       onToken: (text) => {
         tFirst ||= performance.now();
@@ -424,6 +473,10 @@ els.form.addEventListener("submit", async (e) => {
       `${cited.length}/${hits.length} sources cited`,
     ].filter(Boolean).join("  ·  ");
     els.answerMeta.hidden = false;
+    // Remember this turn so the next question can follow up on it.
+    conversation.push({ question, answer });
+    els.threadHead.hidden = false;
+    els.question.value = "";
   } catch (err) {
     updateEngineChip();
     showAnswerArea("empty");

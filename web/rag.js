@@ -89,6 +89,23 @@ export function topK(queryVec, chunks, k = TOP_K) {
 
 export const NOT_FOUND = "I don't find that information in the internal documents.";
 
+// ---------- Follow-up questions ----------
+// A conversation is a list of earlier turns: [{ question, answer }], oldest first.
+export const MAX_HISTORY = 3; // turns sent to the model
+const MAX_ANSWER_CHARS = 600; // per earlier answer, to keep the prompt small
+const trim = (s, n) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
+
+/**
+ * The text to search with. A follow-up like "And for international trips?" has nothing to search
+ * for on its own, so prepend the previous question ("What is the hotel limit in metro cities?").
+ * This needs no extra model call; only the most recent question is used, so an old topic
+ * doesn't keep pulling in passages.
+ */
+export function retrievalQuery(question, history = []) {
+  const previous = history.at(-1)?.question;
+  return previous ? `${previous} ${question}` : question;
+}
+
 /**
  * Grounded-QA instructions with numbered sources so the model can cite them.
  *
@@ -98,16 +115,27 @@ export const NOT_FOUND = "I don't find that information in the internal document
  * Allowing conclusions that follow directly from the context fixes both while keeping refusals
  * for questions the documents don't cover.
  */
-export function buildPrompt(question, contextChunks) {
+export function buildPrompt(question, contextChunks, history = []) {
   const context = contextChunks
     .map((c, i) => `[${i + 1}] (${c.source}, page ${c.page})\n${c.text}`)
     .join("\n\n");
+  const turns = history.slice(-MAX_HISTORY);
+  const conversation = turns.length
+    ? `The conversation so far is only to understand what the latest question refers to (for example, "And for international trips?"). Take facts only from the context, never from earlier answers.
+
+<conversation>
+${turns.map((t) => `User: ${t.question}\nAssistant: ${trim(t.answer, MAX_ANSWER_CHARS)}`).join("\n")}
+</conversation>
+
+`
+    : "";
   return `You are a corporate assistant. Answer the question using ONLY the provided context.
 Use reasoning that follows directly from the context: for example, a rule covering "the first 30 days" also answers a question about "the first two weeks". Include every condition, exception and approval the context gives that applies.
+Each passage is labelled with its source file. If the question names an organisation, document or policy, use only passages from that source: a rule from a different source does not answer it.
 If the context does not contain the information needed, say "${NOT_FOUND}" Do not use outside knowledge.
 Cite the sources you used with their numbers in square brackets, for example [1] or [2][3].
 
-<context>
+${conversation}<context>
 ${context}
 </context>
 

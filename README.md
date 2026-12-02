@@ -17,6 +17,8 @@
 - **Private by design:** PDFs are read, indexed and stored in your browser. They are never uploaded.
 - **Answers with sources:** every answer cites the file and page it came from, and says so when the documents don't contain the answer.
 - **No sign-up, no API key:** open the page, drop in PDFs, ask.
+- **Follow-up questions:** ask "And for international trips?" and it knows what you mean from the conversation.
+- **Measured quality:** 98% of answers correct on a 48-question evaluation set, with no made-up answers (see below).
 - **Remembers your documents:** the knowledge base stays in your browser between visits until you delete it.
 - **Free to run:** a static site on GitHub Pages; no server to maintain.
 
@@ -72,6 +74,20 @@ The whole pipeline runs **inside the browser**, served as a static site, so ther
 - **Security:** all code, fonts and the embedding model are served from the site itself (the model is pinned and checked by SHA-256). A Content-Security-Policy blocks network calls to anywhere except the VaultAI proxy, and answers are displayed as sanitised Markdown.
 - **Zero cost:** free hosting, with tests and deployment automated by GitHub Actions.
 
+## 📊 Measured Quality
+
+Answer quality is measured on an [evaluation set](eval/README.md) of 48 questions about three policy documents, including follow-ups and questions the documents can't answer. Latest run ([full results](eval/RESULTS.md)):
+
+| Metric | Result |
+|---|---|
+| Answers correct | **98%** (47/48) |
+| Right passage retrieved (top 4) | 98% (41/42) |
+| Questions with no answer in the documents, correctly refused | 100% (6/6) |
+| Made-up answers | 0 |
+| Correct answers citing the right passage | 100% |
+
+Building the set found and fixed three real problems: page footers polluting search results, the search step discarding the right passage (retrieval 87% → 100%), and the model answering about one company from another company's document. CI re-checks retrieval on every push and fails below 95%.
+
 ## 🧰 Tech Stack
 
 | Layer | Tool | Cost |
@@ -108,6 +124,8 @@ Open http://localhost:5173, upload PDFs, click **Ingest Knowledge**, and ask a q
 | `npm test` | Run the unit tests |
 | `npm run test:e2e` | Run the browser tests against `dist/` (first run `npx playwright install chromium`) |
 | `npm run check` | Run everything CI runs: unit tests, build, browser tests |
+| `npm run eval:retrieval` | Measure retrieval on the evaluation set (offline, seconds) |
+| `npm run eval` | Full evaluation with live answers (~6 minutes) |
 
 ## 🚀 Deployment
 
@@ -133,6 +151,7 @@ web/                 The app (a static site built with Vite)
   groq.js              Talks to the proxy: streaming, retries, cancel
   render.js            Safe Markdown display with clickable citations
   config.js            The proxy URL
+eval/                Evaluation set: documents, questions, scoring, results
 worker/              Cloudflare Worker that holds the Groq key
 scripts/             Downloads and verifies the model at build time
 tests/               Unit tests

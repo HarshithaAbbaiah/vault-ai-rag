@@ -42,6 +42,8 @@ jobs:
           path: web/public/models
           key: model-${{ hashFiles('scripts/fetch-assets.mjs') }}
       - run: npm run build
+      # Retrieval quality on the evaluation set (offline, no API calls): fail if it drops below 95%.
+      - run: npm run eval:retrieval -- --fail-under=0.95
       # End-to-end tests drive the built site in Chromium; a failure here blocks the deploy.
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

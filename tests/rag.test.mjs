@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { splitText, chunkPages, topK, buildPrompt, dot, normalizeCitations, parseCitations } from "../web/rag.js";
+import { splitText, chunkPages, topK, buildPrompt, dot, normalizeCitations, parseCitations, retrievalQuery, MAX_HISTORY } from "../web/rag.js";
 
 test("short text stays a single chunk", () => {
   assert.deepEqual(splitText("hello world"), ["hello world"]);
@@ -81,4 +81,50 @@ test("buildPrompt keeps refusals, allows direct inference and asks for every con
   assert.ok(p.includes(`say "I don't find that information in the internal documents."`));
   assert.match(p, /follows directly from the context/);
   assert.match(p, /every condition, exception and approval/);
+});
+
+// ---------- Follow-up questions ----------
+const turn = (question, answer) => ({ question, answer });
+
+test("retrievalQuery is the question itself when there is no conversation", () => {
+  assert.equal(retrievalQuery("How many sick days?", []), "How many sick days?");
+  assert.equal(retrievalQuery("How many sick days?"), "How many sick days?");
+});
+
+test("retrievalQuery adds the previous question so a follow-up can be searched", () => {
+  const history = [turn("What is the hotel limit in metro cities?", "INR 6,000 [1].")];
+  assert.equal(retrievalQuery("And for international trips?", history), "What is the hotel limit in metro cities? And for international trips?");
+});
+
+test("retrievalQuery uses only the most recent question", () => {
+  const history = [turn("Old topic?", "a"), turn("Hotel limits?", "b")];
+  assert.equal(retrievalQuery("And abroad?", history), "Hotel limits? And abroad?");
+});
+
+test("buildPrompt without a conversation has no conversation block", () => {
+  assert.ok(!buildPrompt("Q?", [{ text: "t", source: "a.pdf", page: 1 }]).includes("<conversation>"));
+});
+
+test("buildPrompt includes recent turns and keeps facts tied to the context", () => {
+  const history = [turn("What is the hotel limit in metro cities?", "INR 6,000 per night [1].")];
+  const p = buildPrompt("And for international trips?", [{ text: "USD 180 per night", source: "t.pdf", page: 1 }], history);
+  assert.match(p, /<conversation>\nUser: What is the hotel limit in metro cities\?\nAssistant: INR 6,000 per night \[1\]\.\n<\/conversation>/);
+  assert.match(p, /only to understand what the latest question refers to/);
+  assert.match(p, /Question: And for international trips\?$/);
+  assert.ok(p.indexOf("<conversation>") < p.indexOf("<context>"));
+});
+
+test("buildPrompt keeps only the last MAX_HISTORY turns and trims long answers", () => {
+  const history = Array.from({ length: MAX_HISTORY + 2 }, (_, i) => turn(`Question ${i}?`, "x".repeat(2000)));
+  const p = buildPrompt("Now?", [], history);
+  assert.ok(!p.includes("Question 0?") && !p.includes("Question 1?"));
+  assert.ok(p.includes(`Question ${MAX_HISTORY + 1}?`));
+  assert.ok(p.length < 2000 * MAX_HISTORY, "long answers must be trimmed");
+});
+
+test("buildPrompt tells the model not to answer about one organisation from another's documents", () => {
+  // Found by the evaluation: asked about Helix's annual leave, the model answered with Northstar's.
+  const p = buildPrompt("How many leave days do Helix employees get?", [{ text: "18 days", source: "Northstar_Employee_Handbook.pdf", page: 1 }]);
+  assert.match(p, /names an organisation, document or policy/);
+  assert.match(p, /from a different source does not answer it/);
 });

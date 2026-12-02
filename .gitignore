@@ -11,7 +11,9 @@ web/public/ort/
 # Test output
 test-results/
 playwright-report/
+eval/results/*.log
 *.pdf
+!eval/docs/*.pdf
 
 # Cloudflare Worker local state and dev secrets
 worker/.wrangler/

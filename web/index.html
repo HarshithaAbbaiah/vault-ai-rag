@@ -85,6 +85,12 @@
           <p class="empty-title">Awaiting query</p>
           <p class="muted">Your PDFs are read and indexed entirely in this browser. Only the few passages relevant to your question are sent to Groq.</p>
         </div>
+        <div class="thread-head" id="thread-head" hidden>
+          <span>Conversation</span>
+          <button id="new-chat" class="btn btn-ghost btn-small" type="button">New conversation</button>
+        </div>
+        <ol id="thread" class="thread" aria-label="Earlier questions and answers"></ol>
+        <p id="current-question" class="turn-q" hidden></p>
         <div id="answer" class="answer" hidden></div>
         <p id="answer-meta" class="answer-meta" hidden></p>
       </section>
