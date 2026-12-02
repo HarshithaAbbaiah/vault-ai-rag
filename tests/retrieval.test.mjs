@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tokenize, BM25, rrf, mmr, hybridSearch } from "../web/retrieval.js";
+import { tokenize, BM25, rrf, mmr, hybridSearch, fusedRelevance } from "../web/retrieval.js";
 import { joinTextItems, stripRepeatedLines } from "../web/pdftext.js";
 import { buildPrompt, parseCitations } from "../web/rag.js";
 
@@ -60,6 +60,18 @@ test("hybridSearch finds keyword-only matches that vectors miss", () => {
   assert.equal(hits.length, 2);
   assert.ok(hits.some((h) => h.chunk.text.includes("ZX-9")), "keyword match missing");
   for (const h of hits) assert.equal(typeof h.score, "number");
+});
+
+test("fusedRelevance spreads fused scores from 1 (best) to 0 (worst)", () => {
+  // RRF scores are 1/(60 + rank): ranks 1 and 9 differ by only ~12%, so dividing by the top score
+  // left an unrelated passage almost as "relevant" as the answer, and MMR's redundancy penalty
+  // then dropped the answer's overlapping neighbour in its favour (found by the evaluation set).
+  const fused = rrf([[0, 1, 2, 3, 4, 5, 6, 7, 8], [0, 1, 2, 3, 4, 5, 6, 7, 8]]);
+  const rel = fusedRelevance(fused);
+  assert.equal(rel[0], 1);
+  assert.equal(rel.at(-1), 0);
+  assert.ok(rel[1] - rel.at(-2) > 0.5, `ranks 2 and 8 should be far apart, got ${rel[1]} and ${rel.at(-2)}`);
+  assert.deepEqual(fusedRelevance([{ index: 0, score: 0.5 }]), [1]);
 });
 
 test("hybridSearch on an empty index returns nothing", () => {

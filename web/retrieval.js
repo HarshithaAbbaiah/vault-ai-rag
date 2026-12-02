@@ -84,10 +84,22 @@ export function mmr(queryVec, candidates, k, lambda = 0.7) {
 }
 
 /**
+ * Relevance for MMR from fused results (sorted best first): min-max scaled to 1 (best) .. 0 (worst).
+ * Raw RRF scores, 1/(60 + rank), are nearly flat (ranks 1 and 9 differ by ~12%), which let MMR's
+ * redundancy penalty outweigh relevance and drop an answer's overlapping neighbour in favour of
+ * unrelated passages.
+ */
+export function fusedRelevance(fused) {
+  const max = fused[0].score;
+  const min = fused.at(-1).score;
+  return fused.map(({ score }) => (max === min ? 1 : (score - min) / (max - min)));
+}
+
+/**
  * Top-k chunks for a question. Returns [{ chunk, score }] where score is the cosine similarity
  * between the question and the chunk (for display).
  */
-export function hybridSearch({ queryVec, queryText, chunks, bm25, k = 4, depth = 30, pool = 20, lambda = 0.7 }) {
+export function hybridSearch({ queryVec, queryText, chunks, bm25, k = 4, depth = 30, pool = 20, lambda = 0.8 }) {
   if (!chunks.length) return [];
   const dense = chunks
     .map((c, index) => ({ index, score: dot(queryVec, c.vector) }))
@@ -96,8 +108,8 @@ export function hybridSearch({ queryVec, queryText, chunks, bm25, k = 4, depth =
     .map((r) => r.index);
   const keyword = bm25.search(tokenize(queryText)).slice(0, depth).map((r) => r.index);
   const fused = rrf([dense, keyword]).slice(0, pool);
-  const top = fused[0].score;
-  const candidates = fused.map(({ index, score }) => ({ index, vector: chunks[index].vector, relevance: score / top }));
+  const relevance = fusedRelevance(fused);
+  const candidates = fused.map(({ index }, i) => ({ index, vector: chunks[index].vector, relevance: relevance[i] }));
   return mmr(queryVec, candidates, k, lambda).map(({ index }) => ({
     chunk: chunks[index],
     score: dot(queryVec, chunks[index].vector),
